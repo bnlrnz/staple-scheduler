@@ -514,6 +514,13 @@ func (a *App) AdminDashboard(c *gin.Context) {
 	})
 }
 
+// Handler: Get Holidays
+func (a *App) GetHolidays(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{
+		"holidays": a.holidays,
+	})
+}
+
 // Serve admin panel
 func serveAdminPanel(c *gin.Context) {
 	c.File("admin.html")
@@ -571,6 +578,9 @@ func main() {
 		member.GET("/availability", app.GetMemberAvailability)
 		member.POST("/availability", app.MarkAvailability)
 	}
+	
+	// Returns current holidays
+	router.GET("/holidays", app.GetHolidays)
 
 	// Member panel view
 	router.GET("/member/:member_id/:nonce", serveMemberPanel)

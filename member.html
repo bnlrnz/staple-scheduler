@@ -441,13 +441,13 @@
 
         async function loadHolidays() {
             try {
-                const response = await fetch(`${API_BASE}/admin/holidays`);
+                const response = await fetch(`${API_BASE}/holidays`);
                 if (response.ok) {
                     const data = await response.json();
-                    if (data && Array.isArray(data)) {
-                        data.forEach(day => {
-                            holidays[day.service_date] = day.special_name;
-                        });
+                    if (data) {
+                        for (const [day, name] of Object.entries(data.holidays)){
+                            holidays[day] = name;
+                        };
                     }
                 }
             } catch (error) {
@@ -525,10 +525,6 @@
                 slot.quarter === currentQuarter
             );
 
-            console.log('All slots:', allSlots);
-            console.log('Current quarter:', currentQuarter);
-            console.log('Quarter slots:', quarterSlots);
-
             const config = quarterConfig[currentQuarter];
             const deadlineYear = getDeadlineYear(currentQuarter, currentQuarterYear);
             const deadline = new Date(deadlineYear, config.deadlineMonth, config.deadlineDay);
@@ -585,18 +581,27 @@
             `;
         }
 
+        function toYyyyMmDd(date) {
+            const year  = date.getFullYear();                        // 2025 [web:2]
+            const month = String(date.getMonth() + 1).padStart(2, '0'); // 01–12 [web:2][web:8]
+            const day   = String(date.getDate()).padStart(2, '0');      // 01–31 [web:2][web:8]
+            return `${year}-${month}-${day}`;                       // "YYYY-MM-DD" [web:2][web:8]
+        }
+
         function renderDayCard(date, slots, isDeadlinePassed) {
             const dateObj = new Date(date);
-            const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
-            const formattedDate = dateObj.toLocaleDateString('en-US', { 
+            const dayName = dateObj.toLocaleDateString('de-DE', { weekday: 'long' });
+            const formattedDate = dateObj.toLocaleDateString('de-DE', { 
                 month: 'short', 
                 day: 'numeric'
             });
 
-            const holidayName = holidays[date];
+            const formattedDateNumeric = toYyyyMmDd(dateObj)
+            const holidayName = holidays[formattedDateNumeric];
+           
             let holidayDisplay = '';
             if (holidayName) {
-                holidayDisplay = ` - <span class="holiday-badge">🎉 ${holidayName}</span>`;
+                holidayDisplay = ` <span class="holiday-badge">🎉 ${holidayName}</span>`;
             }
 
             const frozenClass = isDeadlinePassed ? 'frozen' : '';
@@ -606,7 +611,7 @@
                     <div class="day-header">
                         <div class="day-date-info">
                             <span class="day-date">${formattedDate}</span>
-                            <span class="day-name">${dayName}${holidayDisplay}</span>
+                            <span class="day-name">${dayName}</span>${holidayDisplay}
                         </div>
                     </div>
 
