@@ -90,13 +90,19 @@ func (a *App) GetScheduleDetails(c *gin.Context) {
 			}
 		}
 
+		// Handle special_name - convert NULL to empty string but keep the value if present
+		specialNameStr := ""
+		if specialName.Valid {
+			specialNameStr = specialName.String
+		}
+
 		slot := map[string]interface{}{
 			"slot_id":          slotID,
 			"slot_type":        slotType,
 			"service_date":     serviceDate,
 			"day_name":         dayName,
 			"is_special":       isSpecial,
-			"special_name":     specialName.String,
+			"special_name":     specialNameStr,
 			"assigned_group":   groupName,
 			"assigned_group_id": groupID,
 			"assigned_members": members,
@@ -325,7 +331,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	}
 
 	var groups []GroupInfo
-	groupMap := make(map[string]GroupInfo)
+	groupMap := make(map[string]*GroupInfo)
 
 	for groupRows.Next() {
 		var g GroupInfo
@@ -334,24 +340,13 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			continue
 		}
 
-		// Get current service count
-		a.db.QueryRow(
-			`SELECT COUNT(*) FROM service_slots ss 
-			 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
-			 WHERE ss.assigned_group_id = ? AND sd.quarter = ? AND strftime('%Y', sd.service_date) = ?`,
-			g.ID, quarter, yearStr,
-		).Scan(&g.ServiceCount)
-
-		// Get holiday count
-		a.db.QueryRow(
-			`SELECT COUNT(*) FROM service_slots ss 
-			 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
-			 WHERE ss.assigned_group_id = ? AND sd.is_special = 1 AND sd.quarter = ? AND strftime('%Y', sd.service_date) = ?`,
-			g.ID, quarter, yearStr,
-		).Scan(&g.HolidayCount)
+		// Initialize counts to 0 (will be updated as we assign slots)
+		g.ServiceCount = 0
+		g.HolidayCount = 0
+		g.LastServiceDate = time.Time{}
 
 		groups = append(groups, g)
-		groupMap[g.ID] = g
+		groupMap[g.ID] = &groups[len(groups)-1]
 	}
 
 	if len(groups) == 0 {
@@ -367,9 +362,11 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		dayName := slot["day_name"].(string)
 
 		// Find eligible groups
-		var eligibleGroups []GroupInfo
+		var eligibleGroups []*GroupInfo
 
-		for _, g := range groups {
+		for i := range groups {
+			g := &groups[i]
+
 			// Check if group can serve holidays
 			if isSpecial && !g.ServesHoliday {
 				continue
@@ -434,12 +431,12 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		)
 
 		if err == nil {
+			// Update the group's counts in memory
 			assignedGroup.ServiceCount++
 			if isSpecial {
 				assignedGroup.HolidayCount++
 			}
 			assignedGroup.LastServiceDate, _ = time.Parse("2006-01-02", serviceDate)
-			groupMap[assignedGroup.ID] = assignedGroup
 		}
 	}
 
