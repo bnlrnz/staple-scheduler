@@ -546,7 +546,7 @@
                         <label style="display: block; margin-bottom: 8px; font-weight: 500; font-size: 14px;">
                             Select Quarter:
                         </label>
-                        <select id="scheduleQuarter" style="padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px;">
+                        <select id="scheduleQuarter" onchange="loadScheduleDetails()" padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px;">
                             <option value="Q1">Q1 (Jan-Mar)</option>
                             <option value="Q2">Q2 (Apr-Jun)</option>
                             <option value="Q3">Q3 (Jul-Sep)</option>
@@ -558,7 +558,7 @@
                         <label style="display: block; margin-bottom: 8px; font-weight: 500; font-size: 14px;">
                             Year:
                         </label>
-                        <input type="number" id="scheduleYear" min="2024" max="2030" 
+                        <input type="number" id="scheduleYear" min="2024" max="2030" onchange="loadScheduleDetails()"
                             value="2025" style="padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; width: 100px;">
                     </div>
                     
@@ -701,10 +701,12 @@
                     .then(r => r.json())
                     .then(slots => {
                         if (!slots || slots.length === 0) {
-                            alert('No schedule found for this quarter');
+                            //alert('No schedule found for this quarter');
+                            displayProblems(['No schedule found for this quarter']);
+                            const tbody = document.getElementById('scheduleTableContainer').style.display = 'none';
                             return;
                         }
-
+                        displayProblems()
                         renderScheduleTable(slots, quarter, year);
                     })
                     .catch(err => alert(`Failed to load schedule: ${err.message}`));
@@ -822,7 +824,10 @@
             }
 
             function displayProblems(problems) {
-                if (!problems || problems.length === 0) return;
+                if (!problems || problems.length === 0) {
+                    document.getElementById('problemsAlert').style.display = 'none';
+                    return;
+                }
 
                 document.getElementById('problemsAlert').style.display = 'block';
                 const list = document.getElementById('problemsList');
@@ -988,6 +993,8 @@
                 loadGroups();
             } else if (tabName === 'dashboard') {
                 refreshStats();
+            } else if (tabName === 'schedule') {
+                loadScheduleDetails()
             }
         }
 
