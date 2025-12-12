@@ -22,11 +22,6 @@ func (a *App) GenerateServiceDays(year int) error {
 	for d := startDate; d.Before(endDate.AddDate(0, 0, 1)); d = d.AddDate(0, 0, 1) {
 		isHoliday, holidayName := a.checkIfHoliday(d)
 
-		fmt.Printf("Day: %s\n", d.String())
-		if isHoliday {
-			fmt.Printf("Holiday: %s\n", holidayName)
-		}
-
 		dayOfWeek := d.Weekday()
 		var dayName string
 

@@ -52,7 +52,7 @@ func (a *App) GetScheduleDetails(c *gin.Context) {
 		 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
 		 LEFT JOIN groups g ON ss.assigned_group_id = g.group_id 
 		 WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? 
-		 ORDER BY sd.service_date, ss.slot_type`,
+		 ORDER BY sd.service_date, CASE WHEN ss.slot_type = 'morning' THEN 0 ELSE 1 END`,
 		quarter, year,
 	)
 
@@ -268,13 +268,13 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		return nil, err
 	}
 
-	// Get all slots for this quarter
+	// Get all slots for this quarter - ORDER BY date, then morning (0) before evening (1)
 	rows, err := a.db.Query(
-		`SELECT ss.slot_id, ss.service_day_id, sd.service_date, sd.is_special, sd.day_name 
+		`SELECT ss.slot_id, ss.service_day_id, sd.service_date, sd.is_special, sd.day_name, ss.slot_type
 		 FROM service_slots ss 
 		 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
 		 WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? 
-		 ORDER BY sd.service_date, ss.slot_type`,
+		 ORDER BY sd.service_date, CASE WHEN ss.slot_type = 'morning' THEN 0 ELSE 1 END`,
 		quarter, yearStr,
 	)
 
@@ -286,10 +286,10 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	var slots []map[string]interface{}
 
 	for rows.Next() {
-		var slotID, serviceDayID, serviceDate, dayName string
+		var slotID, serviceDayID, serviceDate, dayName, slotType string
 		var isSpecial bool
 
-		if err := rows.Scan(&slotID, &serviceDayID, &serviceDate, &isSpecial, &dayName); err != nil {
+		if err := rows.Scan(&slotID, &serviceDayID, &serviceDate, &isSpecial, &dayName, &slotType); err != nil {
 			continue
 		}
 
@@ -299,6 +299,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			"service_date":   serviceDate,
 			"is_special":     isSpecial,
 			"day_name":       dayName,
+			"slot_type":      slotType,
 		})
 	}
 
@@ -320,14 +321,15 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	defer groupRows.Close()
 
 	type GroupInfo struct {
-		ID              string
-		Name            string
-		ServesSaturday  bool
-		ServesSunday    bool
-		ServesHoliday   bool
-		ServiceCount    int
-		HolidayCount    int
-		LastServiceDate time.Time
+		ID                string
+		Name              string
+		ServesSaturday    bool
+		ServesSunday      bool
+		ServesHoliday     bool
+		ServiceCount      int
+		HolidayCount      int
+		LastServiceDate   time.Time
+		CurrentDateUse    int // How many slots on current date (0 or 1)
 	}
 
 	var groups []GroupInfo
@@ -344,6 +346,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		g.ServiceCount = 0
 		g.HolidayCount = 0
 		g.LastServiceDate = time.Time{}
+		g.CurrentDateUse = 0
 
 		groups = append(groups, g)
 		groupMap[g.ID] = &groups[len(groups)-1]
@@ -355,11 +358,20 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	}
 
 	// Assign slots using fair distribution
+	var lastAssignedDate string
 	for _, slot := range slots {
 		slotID := slot["slot_id"].(string)
 		serviceDate := slot["service_date"].(string)
 		isSpecial := slot["is_special"].(bool)
 		dayName := slot["day_name"].(string)
+
+		// Reset CurrentDateUse when we move to a new date
+		if serviceDate != lastAssignedDate {
+			for i := range groups {
+				groups[i].CurrentDateUse = 0
+			}
+			lastAssignedDate = serviceDate
+		}
 
 		// Find eligible groups
 		var eligibleGroups []*GroupInfo
@@ -412,15 +424,39 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 
 		// Sort by fairness: least services, then least holidays, then longest since service
 		sort.Slice(eligibleGroups, func(i, j int) bool {
+			// Priority 0: Don't assign same group twice on same day (unless only option)
+			iUsedToday := eligibleGroups[i].CurrentDateUse > 0
+			jUsedToday := eligibleGroups[j].CurrentDateUse > 0
+
+			if iUsedToday != jUsedToday {
+				return !iUsedToday // Prefer groups that haven't been used today
+			}
+
+			// First priority: least total services
 			if eligibleGroups[i].ServiceCount != eligibleGroups[j].ServiceCount {
 				return eligibleGroups[i].ServiceCount < eligibleGroups[j].ServiceCount
 			}
 
+			// Second priority: for holidays, least holiday assignments
 			if isSpecial && eligibleGroups[i].HolidayCount != eligibleGroups[j].HolidayCount {
 				return eligibleGroups[i].HolidayCount < eligibleGroups[j].HolidayCount
 			}
 
-			return eligibleGroups[i].LastServiceDate.Before(eligibleGroups[j].LastServiceDate)
+			// Third priority: longest time gap since last service (prefer groups that haven't served recently)
+			// If a group has never served (LastServiceDate is zero), it should come first
+			iLastService := eligibleGroups[i].LastServiceDate
+			jLastService := eligibleGroups[j].LastServiceDate
+
+			// If one has never served, prefer that one
+			if iLastService.IsZero() && !jLastService.IsZero() {
+				return true
+			}
+			if !iLastService.IsZero() && jLastService.IsZero() {
+				return false
+			}
+
+			// Both have served or both haven't - compare dates (earlier is better = longer gap)
+			return iLastService.Before(jLastService)
 		})
 
 		// Assign to least-loaded group
@@ -437,6 +473,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 				assignedGroup.HolidayCount++
 			}
 			assignedGroup.LastServiceDate, _ = time.Parse("2006-01-02", serviceDate)
+			assignedGroup.CurrentDateUse++ // Mark that this group is used on this date
 		}
 	}
 
