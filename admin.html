@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="de">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -238,8 +239,13 @@
         }
 
         @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
         }
 
         .stats {
@@ -474,6 +480,7 @@
         }
     </style>
 </head>
+
 <body>
     <div class="container">
         <header>
@@ -531,20 +538,336 @@
 
         <!-- Schedule Tab -->
         <div id="schedule" class="tab-content">
-            <h2>Schedule Management</h2>
-            <div class="form-group" style="margin-bottom: 20px;">
-                <label>Select Quarter:</label>
-                <select id="quarterSelect" onchange="loadQuarterSchedule()">
-                    <option value="">Select a quarter...</option>
-                    <option value="Q1">Q1 (Jan-Mar)</option>
-                    <option value="Q2">Q2 (Apr-Jun)</option>
-                    <option value="Q3">Q3 (Jul-Sep)</option>
-                    <option value="Q4">Q4 (Oct-Dec)</option>
-                </select>
+            <h2>📅 Schedule Management</h2>
+
+            <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+                <div style="display: flex; gap: 15px; flex-wrap: wrap; align-items: center;">
+                    <div>
+                        <label style="display: block; margin-bottom: 8px; font-weight: 500; font-size: 14px;">
+                            Select Quarter:
+                        </label>
+                        <select id="scheduleQuarter" style="padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px;">
+                            <option value="Q1">Q1 (Jan-Mar)</option>
+                            <option value="Q2">Q2 (Apr-Jun)</option>
+                            <option value="Q3">Q3 (Jul-Sep)</option>
+                            <option value="Q4">Q4 (Oct-Dec)</option>
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <label style="display: block; margin-bottom: 8px; font-weight: 500; font-size: 14px;">
+                            Year:
+                        </label>
+                        <input type="number" id="scheduleYear" min="2024" max="2030" 
+                            value="2025" style="padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; width: 100px;">
+                    </div>
+                    
+                    <button onclick="runScheduler()" 
+                            style="background: #667eea; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; margin-top: 22px;">
+                        🚀 Run Scheduler
+                    </button>
+                    
+                    <button onclick="loadScheduleDetails()" 
+                            style="background: #6c757d; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; margin-top: 22px;">
+                        📋 View Schedule
+                    </button>
+                </div>
             </div>
 
-            <div id="scheduleContent"></div>
+            <!-- Schedule Stats -->
+            <div id="scheduleStats" style="display: none; background: #f9f9f9; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+                <h3>📊 Stats for <span id="statsQuarterLabel"></span></h3>
+                <div id="statsContent" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                </div>
+            </div>
+
+            <!-- Problems Alert -->
+            <div id="problemsAlert" style="display: none; background: #fff3cd; border: 1px solid #ffc107; padding: 15px; border-radius: 4px; margin-bottom: 20px; color: #856404;">
+                <strong>⚠️ Issues Found:</strong>
+                <ul id="problemsList" style="margin: 10px 0 0 20px;"></ul>
+            </div>
+
+            <!-- Schedule Table -->
+            <div id="scheduleTableContainer" style="display: none;">
+                <h3>📅 Schedule for <span id="scheduleQuarterLabel"></span></h3>
+                <div style="overflow-x: auto;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+                        <thead style="background: #f5f5f5;">
+                            <tr>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Date</th>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Time</th>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Holiday</th>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Assigned Group</th>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Members</th>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Status</th>
+                                <th style="padding: 12px; text-align: center; border-bottom: 2px solid #ddd;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="scheduleTableBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Schedule Stats -->
+            <div id="scheduleStats"
+                style="display: none; background: #f9f9f9; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+                <h3>📊 Stats for <span id="statsQuarterLabel"></span></h3>
+                <div id="statsContent"
+                    style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                </div>
+            </div>
+
+            <!-- Problems Alert -->
+            <div id="problemsAlert"
+                style="display: none; background: #fff3cd; border: 1px solid #ffc107; padding: 15px; border-radius: 4px; margin-bottom: 20px; color: #856404;">
+                <strong>⚠️ Issues Found:</strong>
+                <ul id="problemsList" style="margin: 10px 0 0 20px;"></ul>
+            </div>
+
+            <!-- Schedule Table -->
+            <div id="scheduleTableContainer" style="display: none;">
+                <h3>📅 Schedule for <span id="scheduleQuarterLabel"></span></h3>
+                <div style="overflow-x: auto;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+                        <thead style="background: #f5f5f5;">
+                            <tr>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Date</th>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Time</th>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Holiday</th>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Assigned
+                                    Group</th>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Members</th>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Status</th>
+                                <th style="padding: 12px; text-align: center; border-bottom: 2px solid #ddd;">Action
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody id="scheduleTableBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
+
+        <script>
+            // ============ SCHEDULE MANAGEMENT ============
+
+            function runScheduler() {
+                const quarter = document.getElementById('scheduleQuarter').value;
+                const year = parseInt(document.getElementById('scheduleYear').value);
+
+                if (!quarter || !year) {
+                    alert('Please select quarter and year');
+                    return;
+                }
+
+                console.log(`Running scheduler for ${quarter} ${year}`);
+
+                fetch('/admin/schedule/run', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ quarter, year })
+                })
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.success) {
+                            alert(`Schedule generated for ${quarter} ${year}`);
+
+                            // Show stats
+                            if (data.stats) {
+                                displayScheduleStats(data.stats);
+                            }
+
+                            // Show problems if any
+                            if (data.problems && data.problems.length > 0) {
+                                displayProblems(data.problems);
+                            }
+
+                            // Load schedule details
+                            loadScheduleDetails();
+                        } else {
+                            alert(`Error: ${data.error || 'Unknown error'}`);
+                        }
+                    })
+                    .catch(err => alert(`Request failed: ${err.message}`));
+            }
+
+            function loadScheduleDetails() {
+                const quarter = document.getElementById('scheduleQuarter').value;
+                const year = document.getElementById('scheduleYear').value;
+
+                fetch(`/admin/schedule/${quarter}/${year}/details`)
+                    .then(r => r.json())
+                    .then(slots => {
+                        if (!slots || slots.length === 0) {
+                            alert('No schedule found for this quarter');
+                            return;
+                        }
+
+                        renderScheduleTable(slots, quarter, year);
+                    })
+                    .catch(err => alert(`Failed to load schedule: ${err.message}`));
+            }
+
+            function renderScheduleTable(slots, quarter, year) {
+                const tbody = document.getElementById('scheduleTableBody');
+                tbody.innerHTML = '';
+                document.getElementById('scheduleQuarterLabel').textContent = quarter + ' ' + year;
+                document.getElementById('scheduleTableContainer').style.display = 'block';
+
+                // Group slots by date first
+                const slotsByDate = {};
+                slots.forEach(slot => {
+                    if (!slotsByDate[slot.service_date]) {
+                        slotsByDate[slot.service_date] = [];
+                    }
+                    slotsByDate[slot.service_date].push(slot);
+                });
+
+                // Sort each day's slots: morning first
+                Object.keys(slotsByDate).forEach(dateStr => {
+                    slotsByDate[dateStr].sort((a, b) => {
+                        // Morning comes before Evening
+                        if (a.slot_type === 'morning' && b.slot_type === 'evening') return -1;
+                        if (a.slot_type === 'evening' && b.slot_type === 'morning') return 1;
+                        return 0;
+                    });
+                });
+
+                // Render slots in date order with sorted slots
+                Object.keys(slotsByDate).sort().forEach(dateStr => {
+                    slotsByDate[dateStr].forEach(slot => {
+                        // Format date as "4. Jan. Samstag"
+                        const dateObj = new Date(slot.service_date);
+                        const day = dateObj.getDate();
+                        const monthNames = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+                        const month = monthNames[dateObj.getMonth()];
+                        const formattedDate = day + '. ' + month + '. ' + slot.day_name;
+
+                        const timeEmoji = slot.slot_type === 'morning' ? '🌅' : '🌙';
+                        const timeLabel = slot.slot_type === 'morning' ? 'Morning' : 'Evening';
+
+                        // Show holiday name if special
+                        let holidayDisplay = '';
+                        if (slot.is_special && slot.special_name) {
+                            holidayDisplay = slot.special_name;
+                        }
+
+                        let membersList = 'none assigned';
+                        if (slot.assigned_members && slot.assigned_members.length > 0) {
+                            membersList = slot.assigned_members.join(', ');
+                        }
+
+                        let statusDisplay = '';
+                        if (slot.problems && slot.problems.length > 0) {
+                            statusDisplay = '<span style="color: #dc3545; font-size: 12px;">' + slot.problems[0] + '</span>';
+                        } else if (slot.assigned_group) {
+                            statusDisplay = '<span style="color: #28a745; font-size: 12px;">✅ OK</span>';
+                        }
+
+                        const row = document.createElement('tr');
+                        row.style.borderBottom = '1px solid #eee';
+                        row.innerHTML = 
+                            '<td style="padding: 12px;">' + formattedDate + '</td>' +
+                            '<td style="padding: 12px;">' + timeEmoji + ' ' + timeLabel + '</td>' +
+                            '<td style="padding: 12px;">' + holidayDisplay + '</td>' +
+                            '<td style="padding: 12px; font-weight: 500; color: #667eea;">' + (slot.assigned_group || 'unassigned') + '</td>' +
+                            '<td style="padding: 12px; font-size: 13px;">' + membersList + '</td>' +
+                            '<td style="padding: 12px;">' + statusDisplay + '</td>' +
+                            '<td style="padding: 12px; text-align: center;"><button onclick="openAssignModal(\'' + slot.slot_id + '\', \'' + (slot.assigned_group_id || '') + '\')" style="padding: 5px 10px; background: #6c757d; color: white; border: none; border-radius: 3px; cursor: pointer; font-size: 12px;">Edit</button></td>';
+                        tbody.appendChild(row);
+                    });
+                });
+            }
+
+
+            function displayScheduleStats(stats) {
+                document.getElementById('scheduleStats').style.display = 'block';
+                document.getElementById('statsQuarterLabel').textContent = `${stats.quarter} ${stats.year}`;
+
+                const statsContent = document.getElementById('statsContent');
+                statsContent.innerHTML = '';
+
+                // Summary stats
+                const summaryStats = [
+                    { label: 'Total Slots', value: stats.total_slots, icon: '📊' },
+                    { label: 'Assigned', value: stats.assigned_slots, icon: '✅' },
+                    { label: 'Unassigned', value: stats.unassigned_slots, icon: '⚠️' }
+                ];
+
+                summaryStats.forEach(stat => {
+                    const card = document.createElement('div');
+                    card.style.cssText = 'background: white; padding: 15px; border-radius: 6px; border-left: 4px solid #667eea;';
+                    card.innerHTML = `
+            <div style="font-size: 24px; margin-bottom: 5px;">${stat.icon}</div>
+            <div style="font-size: 12px; color: #666; text-transform: uppercase;">${stat.label}</div>
+            <div style="font-size: 24px; font-weight: 600; color: #333;">${stat.value}</div>
+        `;
+                    statsContent.appendChild(card);
+                });
+
+                // Services per group
+                Object.entries(stats.services_per_group).forEach(([group, count]) => {
+                    const card = document.createElement('div');
+                    card.style.cssText = 'background: white; padding: 15px; border-radius: 6px; border-left: 4px solid #6c757d;';
+                    const holidays = stats.holidays_per_group[group] || 0;
+                    card.innerHTML = `
+            <div style="font-size: 12px; color: #666; text-transform: uppercase;">${group}</div>
+            <div style="font-size: 20px; font-weight: 600; color: #333;">${count} services</div>
+            <div style="font-size: 12px; color: #999; margin-top: 5px;">(${holidays} holidays)</div>
+        `;
+                    statsContent.appendChild(card);
+                });
+            }
+
+            function displayProblems(problems) {
+                if (!problems || problems.length === 0) return;
+
+                document.getElementById('problemsAlert').style.display = 'block';
+                const list = document.getElementById('problemsList');
+                list.innerHTML = '';
+
+                problems.forEach(problem => {
+                    const li = document.createElement('li');
+                    li.textContent = problem;
+                    li.style.marginBottom = '5px';
+                    list.appendChild(li);
+                });
+            }
+
+            function openAssignModal(slotID, currentGroupID) {
+                const groupSelect = prompt('Enter new Group ID (or leave empty to keep current):');
+                if (groupSelect === null) return;
+
+                const newGroupID = groupSelect.trim() || currentGroupID;
+                if (!newGroupID) {
+                    alert('No group selected');
+                    return;
+                }
+
+                fetch(`/admin/schedule/assign/${slotID}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ group_id: newGroupID })
+                })
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.success) {
+                            alert(`Slot assigned to ${data.message}`);
+                            loadScheduleDetails();
+                        } else {
+                            alert(`Error: ${data.error}`);
+                        }
+                    })
+                    .catch(err => alert(`Failed: ${err.message}`));
+            }
+
+            // Initialize on page load
+            if (window.location.pathname.includes('/admin')) {
+                console.log('Admin page detected - Schedule tab is available');
+            }
+        </script>
     </div>
 
     <!-- Create Group Modal -->
@@ -640,7 +963,7 @@
 
         // Tab switching
         document.querySelectorAll('.tab-btn').forEach(btn => {
-            btn.addEventListener('click', function() {
+            btn.addEventListener('click', function () {
                 const tabName = this.getAttribute('data-tab');
                 switchTab(tabName);
             });
@@ -648,15 +971,16 @@
 
         function switchTab(tabName) {
             console.log('Switching to tab:', tabName);
-            
+
             document.querySelectorAll('.tab-content').forEach(tab => {
                 tab.classList.remove('active');
             });
-            
+
             document.querySelectorAll('.tab-btn').forEach(btn => {
                 btn.classList.remove('active');
             });
-            
+
+            console.log("Tyring to get element: " + tabName)
             document.getElementById(tabName).classList.add('active');
             document.querySelector(`[data-tab="${tabName}"]`).classList.add('active');
 
@@ -826,7 +1150,7 @@
                 const groups = await response.json() || [];
 
                 const container = document.getElementById('groupsContainer');
-                
+
                 if (!groups || groups.length === 0) {
                     container.innerHTML = `
                         <div class="empty-state">
@@ -975,4 +1299,5 @@
         };
     </script>
 </body>
+
 </html>

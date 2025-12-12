@@ -11,20 +11,21 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	_ "github.com/mattn/go-sqlite3"
 	"github.com/google/uuid"
+	_ "github.com/mattn/go-sqlite3"
 )
 
 // Models
+
 type Group struct {
-	GroupID       string `json:"group_id"`
-	GroupName     string `json:"group_name"`
+	GroupID        string `json:"group_id"`
+	GroupName      string `json:"group_name"`
 	ServesSaturday bool   `json:"serves_saturday"`
-	ServesSunday  bool    `json:"serves_sunday"`
-	ServesHoliday bool    `json:"serves_holiday"`
-	LeaderID      *string  `json:"leader_id,omitempty"`
-	CreatedAt     string  `json:"created_at"`
-	UpdatedAt     string  `json:"updated_at"`
+	ServesSunday   bool   `json:"serves_sunday"`
+	ServesHoliday  bool   `json:"serves_holiday"`
+	LeaderID       string `json:"leader_id,omitempty"`
+	CreatedAt      string `json:"created_at"`
+	UpdatedAt      string `json:"updated_at"`
 }
 
 type Member struct {
@@ -158,6 +159,26 @@ func (a *App) InitDB(dbPath string) error {
 	`
 
 	_, err = a.db.Exec(schema)
+	if err != nil {
+		return err
+	}
+
+	// Generate service days for current year and next 2 years
+	currentYear := time.Now().Year()
+	for year := currentYear; year <= currentYear+2; year++ {
+		var existingDays int
+		a.db.QueryRow(
+			`SELECT COUNT(*) FROM service_days WHERE strftime('%Y', service_date) = ?`,
+			year,
+		).Scan(&existingDays)
+
+		if existingDays == 0 {
+			if err := a.GenerateServiceDays(year); err != nil {
+				log.Printf("Warning: Could not generate service days for %d: %v", year, err)
+			}
+		}
+	}
+
 	return err
 }
 
@@ -182,9 +203,10 @@ func (a *App) CreateGroup(c *gin.Context) {
 	}
 
 	groupID := uuid.New().String()
+
 	_, err := a.db.Exec(
-		`INSERT INTO groups (group_id, group_name, serves_saturday, serves_sunday, serves_holiday)
-		VALUES (?, ?, ?, ?, ?)`,
+		`INSERT INTO groups (group_id, group_name, serves_saturday, serves_sunday, serves_holiday) 
+		 VALUES (?, ?, ?, ?, ?)`,
 		groupID, req.GroupName, req.ServesSaturday, req.ServesSunday, req.ServesHoliday,
 	)
 
@@ -193,194 +215,210 @@ func (a *App) CreateGroup(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusCreated, gin.H{"group_id": groupID, "group_name": req.GroupName})
+	c.JSON(http.StatusCreated, gin.H{
+		"group_id":   groupID,
+		"group_name": req.GroupName,
+	})
 }
 
 // Handler: Add member to group - enforce single leader
 func (a *App) AddMember(c *gin.Context) {
-    var req struct {
-        MemberName string `json:"member_name" binding:"required"`
-        GroupID    string `json:"group_id" binding:"required"`
-        IsLeader   bool   `json:"is_leader"`
-    }
+	var req struct {
+		MemberName string `json:"member_name" binding:"required"`
+		GroupID    string `json:"group_id" binding:"required"`
+		IsLeader   bool   `json:"is_leader"`
+	}
 
-    if err := c.BindJSON(&req); err != nil {
-        c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
-        return
-    }
+	if err := c.BindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
+		return
+	}
 
-    // If setting as leader, check if group already has a leader
-    if req.IsLeader {
-        var existingLeader string
-        err := a.db.QueryRow(`
-            SELECT member_id FROM members 
-            WHERE group_id = ? AND is_leader = 1
-            LIMIT 1
-        `, req.GroupID).Scan(&existingLeader)
-        
-        if err == nil {
-            // Leader already exists
-            c.JSON(http.StatusConflict, gin.H{"error": "Group already has a leader. Remove the current leader first."})
-            return
-        } else if err != sql.ErrNoRows {
-            // Other database error
-            c.JSON(http.StatusInternalServerError, gin.H{"error": "Database error"})
-            return
-        }
-        // No leader exists, proceed
-    }
+	// If setting as leader, check if group already has a leader
+	if req.IsLeader {
+		var existingLeader string
+		err := a.db.QueryRow(
+			"SELECT member_id FROM members WHERE group_id = ? AND is_leader = 1 LIMIT 1",
+			req.GroupID,
+		).Scan(&existingLeader)
 
-    // Generate member ID and nonce
-    memberID := uuid.New().String()
-    nonce := GenerateNonce(memberID + req.MemberName)
+		if err == nil {
+			// Leader already exists
+			c.JSON(http.StatusConflict, gin.H{"error": "Group already has a leader. Remove the current leader first."})
+			return
+		} else if err != sql.ErrNoRows {
+			// Other database error
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Database error"})
+			return
+		}
+	}
 
-    _, err := a.db.Exec(`
-        INSERT INTO members (member_id, member_name, group_id, nonce, is_leader, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'))
-    `, memberID, req.MemberName, req.GroupID, nonce, req.IsLeader)
+	// No leader exists, proceed
+	memberID := uuid.New().String()
+	nonce := GenerateNonce(memberID + req.MemberName)
 
-    if err != nil {
-        c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to add member"})
-        return
-    }
+	_, err := a.db.Exec(
+		`INSERT INTO members (member_id, member_name, group_id, nonce, is_leader, created_at, updated_at) 
+		 VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'))`,
+		memberID, req.MemberName, req.GroupID, nonce, req.IsLeader,
+	)
 
-    c.JSON(http.StatusOK, gin.H{
-        "member_id": memberID,
-        "nonce":     nonce,
-        "message":   "Member added successfully",
-    })
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to add member"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"member_id": memberID,
+		"nonce":     nonce,
+		"message":   "Member added successfully",
+	})
 }
 
-// Handler: Update member - allow changing leader status (with validation)
+// Handler: Update member - allow changing leader status with validation
 func (a *App) UpdateMember(c *gin.Context) {
-    memberID := c.Param("member_id")
-    
-    var req struct {
-        IsLeader bool `json:"is_leader"`
-    }
+	memberID := c.Param("member_id")
 
-    if err := c.BindJSON(&req); err != nil {
-        c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
-        return
-    }
+	var req struct {
+		IsLeader bool `json:"is_leader"`
+	}
 
-    // Get member's group_id
-    var groupID string
-    err := a.db.QueryRow(`SELECT group_id FROM members WHERE member_id = ?`, memberID).Scan(&groupID)
-    if err != nil {
-        c.JSON(http.StatusNotFound, gin.H{"error": "Member not found"})
-        return
-    }
+	if err := c.BindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
+		return
+	}
 
-    // If setting as leader, remove leader status from others in group
-    if req.IsLeader {
-        _, err := a.db.Exec(`
-            UPDATE members SET is_leader = 0 
-            WHERE group_id = ? AND member_id != ?
-        `, groupID, memberID)
-        if err != nil {
-            c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update"})
-            return
-        }
-    }
+	// Get members group_id
+	var groupID string
+	err := a.db.QueryRow(
+		"SELECT group_id FROM members WHERE member_id = ?",
+		memberID,
+	).Scan(&groupID)
 
-    // Update this member
-    _, err = a.db.Exec(`
-        UPDATE members SET is_leader = ?, updated_at = datetime('now')
-        WHERE member_id = ?
-    `, req.IsLeader, memberID)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Member not found"})
+		return
+	}
 
-    if err != nil {
-        c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update member"})
-        return
-    }
+	// If setting as leader, remove leader status from others in group
+	if req.IsLeader {
+		_, err := a.db.Exec(
+			"UPDATE members SET is_leader = 0 WHERE group_id = ? AND member_id != ?",
+			groupID, memberID,
+		)
 
-    c.JSON(http.StatusOK, gin.H{"message": "Member updated successfully"})
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update"})
+			return
+		}
+	}
+
+	// Update this member
+	_, err = a.db.Exec(
+		"UPDATE members SET is_leader = ?, updated_at = datetime('now') WHERE member_id = ?",
+		req.IsLeader, memberID,
+	)
+
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update member"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Member updated successfully"})
 }
 
 // Handler: Delete a member
 func (a *App) DeleteMember(c *gin.Context) {
-    memberID := c.Param("member_id")
+	memberID := c.Param("member_id")
 
-    // Delete member
-    _, err := a.db.Exec(`
-        DELETE FROM members WHERE member_id = ?
-    `, memberID)
+	// Delete member
+	_, err := a.db.Exec(
+		"DELETE FROM members WHERE member_id = ?",
+		memberID,
+	)
 
-    if err != nil {
-        c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete member"})
-        return
-    }
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete member"})
+		return
+	}
 
-    c.JSON(http.StatusOK, gin.H{"message": "Member deleted successfully"})
+	c.JSON(http.StatusOK, gin.H{"message": "Member deleted successfully"})
 }
 
 // Handler: Remove member leader status
 func (a *App) RemoveLeader(c *gin.Context) {
-    memberID := c.Param("member_id")
+	memberID := c.Param("member_id")
 
-    _, err := a.db.Exec(`
-        UPDATE members SET is_leader = 0, updated_at = datetime('now')
-        WHERE member_id = ?
-    `, memberID)
+	_, err := a.db.Exec(
+		"UPDATE members SET is_leader = 0, updated_at = datetime('now') WHERE member_id = ?",
+		memberID,
+	)
 
-    if err != nil {
-        c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintln("Failed to remove leader status: %s", err)})
-        return
-    }
+	if err != nil {
+		fmt.Println("Failed to remove leader status:", err)
+		return
+	}
 
-    c.JSON(http.StatusOK, gin.H{"message": "Leader status removed"})
+	c.JSON(http.StatusOK, gin.H{"message": "Leader status removed"})
 }
 
-// Handler: Get all groups (Admin) - FIXED
+// Handler: Get all groups (Admin - FIXED)
 func (a *App) GetGroups(c *gin.Context) {
-    rows, err := a.db.Query(`
-        SELECT group_id, group_name, serves_saturday, serves_sunday, serves_holiday, 
-               leader_member_id, created_at, updated_at
-        FROM groups ORDER BY group_name
-    `)
-    if err != nil {
-        fmt.Printf("DEBUG: Query error: %v\n", err)
-        c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch groups: " + err.Error()})
-        return
-    }
-    defer rows.Close()
+	rows, err := a.db.Query(
+		`SELECT group_id, group_name, serves_saturday, serves_sunday, serves_holiday, leader_member_id, created_at, updated_at 
+		 FROM groups 
+		 ORDER BY group_name`,
+	)
 
-    groups := make([]Group, 0)
-    
-    for rows.Next() {
-        var g Group
-        var leaderID *string  // Use pointer to handle NULL
-        
-        if err := rows.Scan(&g.GroupID, &g.GroupName, &g.ServesSaturday, &g.ServesSunday,
-            &g.ServesHoliday, &leaderID, &g.CreatedAt, &g.UpdatedAt); err != nil {
-            fmt.Printf("DEBUG: Scan error: %v\n", err)
-            continue
-        }
-        
-        // Assign pointer value to struct
-        g.LeaderID = leaderID
-        
-        groups = append(groups, g)
-    }
+	if err != nil {
+		fmt.Printf("DEBUG: Query error %v\n", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch groups: " + err.Error()})
+		return
+	}
+	defer rows.Close()
 
-    if err := rows.Err(); err != nil {
-        fmt.Printf("DEBUG: rows.Err(): %v\n", err)
-        c.JSON(http.StatusInternalServerError, gin.H{"error": "Error iterating rows: " + err.Error()})
-        return
-    }
+	groups := make([]Group, 0)
 
-    c.JSON(http.StatusOK, groups)
+	for rows.Next() {
+		var g Group
+		var leaderID sql.NullString // Use pointer to handle NULL
+
+		if err := rows.Scan(&g.GroupID, &g.GroupName, &g.ServesSaturday, &g.ServesSunday, &g.ServesHoliday, &leaderID, &g.CreatedAt, &g.UpdatedAt); err != nil {
+			fmt.Printf("DEBUG: Scan error %v\n", err)
+			continue
+		}
+
+		// Assign pointer value to struct
+		if leaderID.Valid {
+			g.LeaderID = leaderID.String
+		} else {
+			g.LeaderID = ""
+		}
+
+		groups = append(groups, g)
+	}
+
+	if err := rows.Err(); err != nil {
+		fmt.Printf("DEBUG: rows.Err %v\n", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Error iterating rows: " + err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, groups)
 }
 
 // Handler: Get members of a group (Admin)
 func (a *App) GetGroupMembers(c *gin.Context) {
 	groupID := c.Param("group_id")
 
-	rows, err := a.db.Query(`
-		SELECT member_id, member_name, group_id, nonce, is_leader, created_at
-		FROM members WHERE group_id = ? ORDER BY member_name
-	`, groupID)
+	rows, err := a.db.Query(
+		`SELECT member_id, member_name, group_id, nonce, is_leader, created_at 
+		 FROM members 
+		 WHERE group_id = ? 
+		 ORDER BY member_name`,
+		groupID,
+	)
+
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch members"})
 		return
@@ -388,11 +426,14 @@ func (a *App) GetGroupMembers(c *gin.Context) {
 	defer rows.Close()
 
 	var members []Member
+
 	for rows.Next() {
 		var m Member
+
 		if err := rows.Scan(&m.MemberID, &m.MemberName, &m.GroupID, &m.Nonce, &m.IsLeader, &m.CreatedAt); err != nil {
 			continue
 		}
+
 		members = append(members, m)
 	}
 
@@ -416,7 +457,11 @@ func (a *App) MarkAvailability(c *gin.Context) {
 
 	// Verify nonce
 	var storedNonce string
-	err := a.db.QueryRow(`SELECT nonce FROM members WHERE member_id = ?`, memberID).Scan(&storedNonce)
+	err := a.db.QueryRow(
+		"SELECT nonce FROM members WHERE member_id = ?",
+		memberID,
+	).Scan(&storedNonce)
+
 	if err != nil || storedNonce != nonce {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid access"})
 		return
@@ -424,11 +469,13 @@ func (a *App) MarkAvailability(c *gin.Context) {
 
 	// Check if slot is in valid period
 	var quarter string
-	err = a.db.QueryRow(`
-		SELECT sd.quarter FROM service_slots ss
-		JOIN service_days sd ON ss.service_day_id = sd.service_day_id
-		WHERE ss.slot_id = ?
-	`, req.SlotID).Scan(&quarter)
+	err = a.db.QueryRow(
+		`SELECT sd.quarter FROM service_slots ss 
+		 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
+		 WHERE ss.slot_id = ?`,
+		req.SlotID,
+	).Scan(&quarter)
+
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid slot"})
 		return
@@ -436,11 +483,13 @@ func (a *App) MarkAvailability(c *gin.Context) {
 
 	// Insert or update availability
 	availID := uuid.New().String()
-	_, err = a.db.Exec(`
-		INSERT INTO member_availability (availability_id, member_id, slot_id, availability_status)
-		VALUES (?, ?, ?, ?)
-		ON CONFLICT(member_id, slot_id) DO UPDATE SET availability_status = excluded.availability_status
-	`, availID, memberID, req.SlotID, req.Status)
+
+	_, err = a.db.Exec(
+		`INSERT INTO member_availability (availability_id, member_id, slot_id, availability_status) 
+		 VALUES (?, ?, ?, ?) 
+		 ON CONFLICT(member_id, slot_id) DO UPDATE SET availability_status = excluded.availability_status`,
+		availID, memberID, req.SlotID, req.Status,
+	)
 
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save availability"})
@@ -452,60 +501,68 @@ func (a *App) MarkAvailability(c *gin.Context) {
 
 // Handler: Get member availability (Member Panel)
 func (a *App) GetMemberAvailability(c *gin.Context) {
-    memberID := c.Param("member_id")
-    nonce := c.Param("nonce")
+	memberID := c.Param("member_id")
+	nonce := c.Param("nonce")
 
-    // Verify nonce
-    var storedNonce string
-    err := a.db.QueryRow(`SELECT nonce FROM members WHERE member_id = ?`, memberID).Scan(&storedNonce)
-    if err != nil || storedNonce != nonce {
-        c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid access"})
-        return
-    }
+	// Verify nonce
+	var storedNonce string
+	err := a.db.QueryRow(
+		"SELECT nonce FROM members WHERE member_id = ?",
+		memberID,
+	).Scan(&storedNonce)
 
-    // Get slots for ALL upcoming quarters (not just today onwards)
-    // Return slots for current year and next year to cover all 4 quarters
-    rows, err := a.db.Query(`
-        SELECT ss.slot_id, ss.slot_name, sd.service_date, sd.quarter,
-               COALESCE(ma.availability_status, 'available') as status
-        FROM service_slots ss
-        JOIN service_days sd ON ss.service_day_id = sd.service_day_id
-        LEFT JOIN member_availability ma ON ss.slot_id = ma.slot_id AND ma.member_id = ?
-        WHERE CAST(strftime('%Y', sd.service_date) AS INTEGER) >= CAST(strftime('%Y', DATE('now')) AS INTEGER)
-        ORDER BY sd.service_date, ss.slot_type
-    `, memberID)
+	if err != nil || storedNonce != nonce {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid access"})
+		return
+	}
 
-    if err != nil {
-        c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch slots"})
-        return
-    }
-    defer rows.Close()
+	// Get slots for ALL upcoming quarters (not just today onwards)
+	// Return slots for current year and next year to cover all 4 quarters
+	rows, err := a.db.Query(
+		`SELECT ss.slot_id, ss.slot_name, sd.service_date, sd.quarter, COALESCE(ma.availability_status, 'available') as status 
+		 FROM service_slots ss 
+		 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
+		 LEFT JOIN member_availability ma ON ss.slot_id = ma.slot_id AND ma.member_id = ? 
+		 WHERE CAST(strftime('%Y', sd.service_date) AS INTEGER) >= CAST(strftime('%Y', DATE('now')) AS INTEGER) 
+		 ORDER BY sd.service_date, ss.slot_type`,
+		memberID,
+	)
 
-    var slots []map[string]interface{}
-    for rows.Next() {
-        var slotID, slotName, serviceDate, quarter, status string
-        if err := rows.Scan(&slotID, &slotName, &serviceDate, &quarter, &status); err != nil {
-            continue
-        }
-        slots = append(slots, map[string]interface{}{
-            "slot_id":               slotID,
-            "slot_name":             slotName,
-            "service_date":          serviceDate,
-            "quarter":               quarter,
-            "availability_status":   status,
-        })
-    }
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch slots"})
+		return
+	}
+	defer rows.Close()
 
-    c.JSON(http.StatusOK, slots)
+	var slots []map[string]interface{}
+
+	for rows.Next() {
+		var slotID, slotName, serviceDate, quarter, status string
+
+		if err := rows.Scan(&slotID, &slotName, &serviceDate, &quarter, &status); err != nil {
+			continue
+		}
+
+		slots = append(slots, map[string]interface{}{
+			"slot_id":             slotID,
+			"slot_name":           slotName,
+			"service_date":        serviceDate,
+			"quarter":             quarter,
+			"availability_status": status,
+		})
+	}
+
+	c.JSON(http.StatusOK, slots)
 }
 
 // Handler: Admin Dashboard
 func (a *App) AdminDashboard(c *gin.Context) {
 	// Get statistics
 	var totalGroups, totalMembers, totalSlots int
-	a.db.QueryRow(`SELECT COUNT(*) FROM groups`).Scan(&totalGroups)
-	a.db.QueryRow(`SELECT COUNT(*) FROM members`).Scan(&totalMembers)
-	a.db.QueryRow(`SELECT COUNT(*) FROM service_slots`).Scan(&totalSlots)
+
+	a.db.QueryRow("SELECT COUNT(*) FROM groups").Scan(&totalGroups)
+	a.db.QueryRow("SELECT COUNT(*) FROM members").Scan(&totalMembers)
+	a.db.QueryRow("SELECT COUNT(*) FROM service_slots").Scan(&totalSlots)
 
 	c.JSON(http.StatusOK, gin.H{
 		"total_groups":  totalGroups,
@@ -533,24 +590,18 @@ func serveMemberPanel(c *gin.Context) {
 
 // Main
 func main() {
-	app := &App{}
-
-	// Initialize database
-	if err := app.InitDB("staple_scheduler.db"); err != nil {
-		log.Fatalf("Failed to initialize database: %v", err)
-	}
-	defer app.db.Close()
+	app := App{}
 
 	// Initialize holidays from API
 	if err := app.InitializeHolidays(); err != nil {
-		log.Printf("Warning: Could not initialize holidays: %v\n", err)
+		log.Printf("Warning: Could not initialize holidays: %v", err)
 	}
 
-	// Generate service days on startup
-	currentYear := time.Now().Year()
-	if err := app.GenerateServiceDays(currentYear); err != nil {
-		log.Printf("Warning: Could not generate service days: %v\n", err)
+	// Initialize database
+	if err := app.InitDB("staple-scheduler.db"); err != nil {
+		log.Fatalf("Failed to initialize database: %v", err)
 	}
+	defer app.db.Close()
 
 	// Setup Gin router
 	router := gin.Default()
@@ -569,7 +620,11 @@ func main() {
 		admin.GET("/dashboard", app.AdminDashboard)
 		admin.PUT("/members/:member_id", app.UpdateMember)
 		admin.DELETE("/members/:member_id/leader", app.RemoveLeader)
-		admin.DELETE("/members/:member_id", app.DeleteMember)  // NEW - Delete member
+		admin.DELETE("/members/:member_id", app.DeleteMember)
+		admin.POST("/schedule/run", app.RunScheduleQuarter)                      // Trigger scheduler
+		admin.GET("/schedule/:quarter/:year/details", app.GetScheduleDetails)    // View schedule
+		admin.GET("/schedule/:quarter/:year/stats", app.GetScheduleStatsHandler) // Get stats
+		admin.PUT("/schedule/assign/:slot_id", app.ManuallyAssignSlot)           // Manual reassignment
 	}
 
 	// Member routes
@@ -578,7 +633,7 @@ func main() {
 		member.GET("/availability", app.GetMemberAvailability)
 		member.POST("/availability", app.MarkAvailability)
 	}
-	
+
 	// Returns current holidays
 	router.GET("/holidays", app.GetHolidays)
 
@@ -595,9 +650,10 @@ func main() {
 		port = "8080"
 	}
 
-	log.Printf("Server starting on :%s", port)
+	log.Printf("Server starting on %s", port)
 	log.Printf("Admin panel: http://localhost:%s/admin", port)
-	log.Printf("Member panel: http://localhost:%s/member/{member_id}/{nonce}", port)
+	log.Printf("Member panel: http://localhost:%s/member/{memberid}/{nonce}", port)
+
 	if err := router.Run(":" + port); err != nil {
 		log.Fatalf("Server failed: %v", err)
 	}

@@ -1,0 +1,447 @@
+package main
+
+import (
+	"database/sql"
+	"fmt"
+	"net/http"
+	"sort"
+	"strconv"
+	"time"
+
+	"github.com/gin-gonic/gin"
+)
+
+// RunScheduleQuarter - HTTP handler to generate fair schedule for a quarter
+func (a *App) RunScheduleQuarter(c *gin.Context) {
+	var req struct {
+		Quarter string `json:"quarter" binding:"required"`
+		Year    int    `json:"year" binding:"required"`
+	}
+
+	if err := c.BindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
+		return
+	}
+
+	// Run the fair scheduling algorithm
+	problems, err := a.ScheduleQuarterFair(req.Quarter, req.Year)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	// Get stats for response
+	stats, _ := a.getScheduleStatsInternal(req.Quarter, fmt.Sprintf("%d", req.Year))
+
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": fmt.Sprintf("Schedule generated for %s %d", req.Quarter, req.Year),
+		"problems": problems,
+		"stats":    stats,
+	})
+}
+
+// GetScheduleDetails - Get all slots with assignments for a quarter
+func (a *App) GetScheduleDetails(c *gin.Context) {
+	quarter := c.Param("quarter")
+	year := c.Param("year")
+
+	rows, err := a.db.Query(
+		`SELECT ss.slot_id, ss.slot_type, sd.service_date, sd.day_name, sd.is_special, sd.special_name, ss.assigned_group_id, COALESCE(g.group_name, 'unassigned') as group_name 
+		 FROM service_slots ss 
+		 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
+		 LEFT JOIN groups g ON ss.assigned_group_id = g.group_id 
+		 WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? 
+		 ORDER BY sd.service_date, ss.slot_type`,
+		quarter, year,
+	)
+
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	defer rows.Close()
+
+	var slots []map[string]interface{}
+
+	for rows.Next() {
+		var slotID, slotType, serviceDate, dayName, groupID, groupName string
+		var isSpecial bool
+		var specialName sql.NullString
+
+		if err := rows.Scan(&slotID, &slotType, &serviceDate, &dayName, &isSpecial, &specialName, &groupID, &groupName); err != nil {
+			continue
+		}
+
+		// Get members for this group
+		var members []string
+		if groupID != "" {
+			memRows, _ := a.db.Query(
+				`SELECT member_name FROM members WHERE group_id = ?`,
+				groupID,
+			)
+			defer memRows.Close()
+
+			for memRows.Next() {
+				var name string
+				if err := memRows.Scan(&name); err == nil {
+					members = append(members, name)
+				}
+			}
+		}
+
+		slot := map[string]interface{}{
+			"slot_id":          slotID,
+			"slot_type":        slotType,
+			"service_date":     serviceDate,
+			"day_name":         dayName,
+			"is_special":       isSpecial,
+			"special_name":     specialName.String,
+			"assigned_group":   groupName,
+			"assigned_group_id": groupID,
+			"assigned_members": members,
+		}
+
+		slots = append(slots, slot)
+	}
+
+	c.JSON(http.StatusOK, slots)
+}
+
+// GetScheduleStatsHandler - HTTP handler for schedule stats
+func (a *App) GetScheduleStatsHandler(c *gin.Context) {
+	quarter := c.Param("quarter")
+	year := c.Param("year")
+
+	stats, err := a.getScheduleStatsInternal(quarter, year)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, stats)
+}
+
+// Internal stats calculation
+func (a *App) getScheduleStatsInternal(quarter string, year string) (map[string]interface{}, error) {
+	stats := make(map[string]interface{})
+	stats["quarter"] = quarter
+	stats["year"] = year
+	stats["total_slots"] = 0
+	stats["assigned_slots"] = 0
+	stats["unassigned_slots"] = 0
+	stats["services_per_group"] = make(map[string]int)
+	stats["holidays_per_group"] = make(map[string]int)
+
+	// Count total and assigned slots
+	var totalSlots, assignedSlots int
+	a.db.QueryRow(
+		`SELECT COUNT(ss.slot_id), COUNT(CASE WHEN ss.assigned_group_id IS NOT NULL THEN 1 END) 
+		 FROM service_slots ss 
+		 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
+		 WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ?`,
+		quarter, year,
+	).Scan(&totalSlots, &assignedSlots)
+
+	stats["total_slots"] = totalSlots
+	stats["assigned_slots"] = assignedSlots
+	stats["unassigned_slots"] = totalSlots - assignedSlots
+
+	// Services per group
+	rows, err := a.db.Query(
+		`SELECT g.group_name, COUNT(ss.slot_id) as count 
+		 FROM groups g 
+		 LEFT JOIN service_slots ss ON g.group_id = ss.assigned_group_id 
+		 LEFT JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
+		 WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? 
+		 GROUP BY g.group_id, g.group_name 
+		 ORDER BY count DESC`,
+		quarter, year,
+	)
+
+	if err == nil {
+		defer rows.Close()
+
+		servicesPerGroup := make(map[string]int)
+		for rows.Next() {
+			var groupName string
+			var count int
+
+			if err := rows.Scan(&groupName, &count); err == nil {
+				servicesPerGroup[groupName] = count
+			}
+		}
+
+		stats["services_per_group"] = servicesPerGroup
+	}
+
+	// Holidays per group
+	holidayRows, err := a.db.Query(
+		`SELECT g.group_name, COUNT(ss.slot_id) as count 
+		 FROM groups g 
+		 LEFT JOIN service_slots ss ON g.group_id = ss.assigned_group_id 
+		 LEFT JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
+		 WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? AND sd.is_special = 1 
+		 GROUP BY g.group_id, g.group_name 
+		 ORDER BY count DESC`,
+		quarter, year,
+	)
+
+	if err == nil {
+		defer holidayRows.Close()
+
+		holidaysPerGroup := make(map[string]int)
+		for holidayRows.Next() {
+			var groupName string
+			var count int
+
+			if err := holidayRows.Scan(&groupName, &count); err == nil {
+				holidaysPerGroup[groupName] = count
+			}
+		}
+
+		stats["holidays_per_group"] = holidaysPerGroup
+	}
+
+	return stats, nil
+}
+
+// ManuallyAssignSlot - Manually reassign a slot to a different group
+func (a *App) ManuallyAssignSlot(c *gin.Context) {
+	slotID := c.Param("slot_id")
+
+	var req struct {
+		GroupID string `json:"group_id" binding:"required"`
+	}
+
+	if err := c.BindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
+		return
+	}
+
+	// Update the assignment
+	_, err := a.db.Exec(
+		"UPDATE service_slots SET assigned_group_id = ? WHERE slot_id = ?",
+		req.GroupID, slotID,
+	)
+
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	// Get group name for response
+	var groupName string
+	a.db.QueryRow(
+		"SELECT group_name FROM groups WHERE group_id = ?",
+		req.GroupID,
+	).Scan(&groupName)
+
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": fmt.Sprintf("Assigned to %s", groupName),
+	})
+}
+
+// ScheduleQuarterFair - Core fair scheduling algorithm
+func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
+	var problems []string
+	yearStr := strconv.Itoa(year) // Convert year to string for SQL comparison
+
+	// Clear existing assignments for this quarter
+	_, err := a.db.Exec(
+		`UPDATE service_slots SET assigned_group_id = NULL 
+		 WHERE service_day_id IN (
+		 	SELECT service_day_id FROM service_days 
+		 	WHERE quarter = ? AND strftime('%Y', service_date) = ?
+		 )`,
+		quarter, yearStr,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	// Get all slots for this quarter
+	rows, err := a.db.Query(
+		`SELECT ss.slot_id, ss.service_day_id, sd.service_date, sd.is_special, sd.day_name 
+		 FROM service_slots ss 
+		 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
+		 WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? 
+		 ORDER BY sd.service_date, ss.slot_type`,
+		quarter, yearStr,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var slots []map[string]interface{}
+
+	for rows.Next() {
+		var slotID, serviceDayID, serviceDate, dayName string
+		var isSpecial bool
+
+		if err := rows.Scan(&slotID, &serviceDayID, &serviceDate, &isSpecial, &dayName); err != nil {
+			continue
+		}
+
+		slots = append(slots, map[string]interface{}{
+			"slot_id":        slotID,
+			"service_day_id": serviceDayID,
+			"service_date":   serviceDate,
+			"is_special":     isSpecial,
+			"day_name":       dayName,
+		})
+	}
+
+	if len(slots) == 0 {
+		problems = append(problems, "No slots found for this quarter")
+		return problems, nil
+	}
+
+	// Get all groups with their constraints and current load
+	groupRows, err := a.db.Query(
+		`SELECT group_id, group_name, serves_saturday, serves_sunday, serves_holiday 
+		 FROM groups 
+		 ORDER BY group_name`,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+	defer groupRows.Close()
+
+	type GroupInfo struct {
+		ID              string
+		Name            string
+		ServesSaturday  bool
+		ServesSunday    bool
+		ServesHoliday   bool
+		ServiceCount    int
+		HolidayCount    int
+		LastServiceDate time.Time
+	}
+
+	var groups []GroupInfo
+	groupMap := make(map[string]GroupInfo)
+
+	for groupRows.Next() {
+		var g GroupInfo
+
+		if err := groupRows.Scan(&g.ID, &g.Name, &g.ServesSaturday, &g.ServesSunday, &g.ServesHoliday); err != nil {
+			continue
+		}
+
+		// Get current service count
+		a.db.QueryRow(
+			`SELECT COUNT(*) FROM service_slots ss 
+			 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
+			 WHERE ss.assigned_group_id = ? AND sd.quarter = ? AND strftime('%Y', sd.service_date) = ?`,
+			g.ID, quarter, yearStr,
+		).Scan(&g.ServiceCount)
+
+		// Get holiday count
+		a.db.QueryRow(
+			`SELECT COUNT(*) FROM service_slots ss 
+			 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
+			 WHERE ss.assigned_group_id = ? AND sd.is_special = 1 AND sd.quarter = ? AND strftime('%Y', sd.service_date) = ?`,
+			g.ID, quarter, yearStr,
+		).Scan(&g.HolidayCount)
+
+		groups = append(groups, g)
+		groupMap[g.ID] = g
+	}
+
+	if len(groups) == 0 {
+		problems = append(problems, "No groups found")
+		return problems, nil
+	}
+
+	// Assign slots using fair distribution
+	for _, slot := range slots {
+		slotID := slot["slot_id"].(string)
+		serviceDate := slot["service_date"].(string)
+		isSpecial := slot["is_special"].(bool)
+		dayName := slot["day_name"].(string)
+
+		// Find eligible groups
+		var eligibleGroups []GroupInfo
+
+		for _, g := range groups {
+			// Check if group can serve holidays
+			if isSpecial && !g.ServesHoliday {
+				continue
+			}
+
+			// Check day of week
+			parsedDate, _ := time.Parse("2006-01-02", serviceDate)
+			dayOfWeek := parsedDate.Weekday()
+
+			if dayOfWeek == time.Saturday && !g.ServesSaturday {
+				continue
+			}
+
+			if dayOfWeek == time.Sunday && !g.ServesSunday {
+				continue
+			}
+
+			// Check member availability
+			// DEFAULT: members are considered available unless they explicitly marked as not_available
+			// Count members who are NOT marked as not_available for this slot
+			var availableMembers int
+			a.db.QueryRow(
+				`SELECT COUNT(*) FROM members m
+				 WHERE m.group_id = ? AND m.member_id NOT IN (
+				   SELECT DISTINCT ma.member_id FROM member_availability ma
+				   WHERE ma.slot_id = ? AND ma.availability_status = 'not_available'
+				 )`,
+				g.ID, slotID,
+			).Scan(&availableMembers)
+
+			if availableMembers == 0 {
+				problems = append(problems, fmt.Sprintf("Group %s has no available members for %s", g.Name, serviceDate))
+				continue
+			}
+
+			eligibleGroups = append(eligibleGroups, g)
+		}
+
+		if len(eligibleGroups) == 0 {
+			problems = append(problems, fmt.Sprintf("No eligible groups for %s %s", serviceDate, dayName))
+			continue
+		}
+
+		// Sort by fairness: least services, then least holidays, then longest since service
+		sort.Slice(eligibleGroups, func(i, j int) bool {
+			if eligibleGroups[i].ServiceCount != eligibleGroups[j].ServiceCount {
+				return eligibleGroups[i].ServiceCount < eligibleGroups[j].ServiceCount
+			}
+
+			if isSpecial && eligibleGroups[i].HolidayCount != eligibleGroups[j].HolidayCount {
+				return eligibleGroups[i].HolidayCount < eligibleGroups[j].HolidayCount
+			}
+
+			return eligibleGroups[i].LastServiceDate.Before(eligibleGroups[j].LastServiceDate)
+		})
+
+		// Assign to least-loaded group
+		assignedGroup := eligibleGroups[0]
+		_, err := a.db.Exec(
+			"UPDATE service_slots SET assigned_group_id = ? WHERE slot_id = ?",
+			assignedGroup.ID, slotID,
+		)
+
+		if err == nil {
+			assignedGroup.ServiceCount++
+			if isSpecial {
+				assignedGroup.HolidayCount++
+			}
+			assignedGroup.LastServiceDate, _ = time.Parse("2006-01-02", serviceDate)
+			groupMap[assignedGroup.ID] = assignedGroup
+		}
+	}
+
+	return problems, nil
+}
