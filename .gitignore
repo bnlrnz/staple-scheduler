@@ -32,5 +32,6 @@ go.work.sum
 # .vscode/
 
 staple_scheduler.db
+staple-scheduler.db
 staple_scheduler
 staple-scheduler
