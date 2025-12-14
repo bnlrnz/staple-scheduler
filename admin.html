@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🐴 Horse Staple Scheduler - Admin Panel</title>
+    <title>🐴 Stalldienstplaner - Admin</title>
     <style>
         * {
             margin: 0;
@@ -28,7 +28,7 @@
             background: white;
             padding: 20px;
             border-radius: 8px;
-            margin-bottom: 30px;
+            margin-bottom: 16px;
             box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
         }
 
@@ -37,16 +37,22 @@
             margin-bottom: 5px;
         }
 
+        h2 {
+            color: #333;
+            margin-bottom: 5px;
+        }
+
         .subtitle {
             color: #666;
             font-size: 14px;
+            margin-bottom: 8px;
         }
 
         .tabs {
             display: flex;
             gap: 10px;
-            margin-bottom: 20px;
-            background: white;
+            margin-bottom: 16px;
+            background: transparent;
             border-radius: 8px;
             padding: 0;
             box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
@@ -64,6 +70,7 @@
             color: #333;
             transition: all 0.3s ease;
             border-bottom: 3px solid transparent;
+            border-left: 3px solid transparent;
         }
 
         .tab-btn:hover {
@@ -72,8 +79,7 @@
 
         .tab-btn.active {
             color: #667eea;
-            border-bottom-color: #667eea;
-            background: #f9f9ff;
+            background: #cacaff;
         }
 
         .tab-content {
@@ -89,7 +95,7 @@
         }
 
         .form-group {
-            margin-bottom: 20px;
+            margin-bottom: 16px;
         }
 
         label {
@@ -207,7 +213,7 @@
         .alert {
             padding: 15px;
             border-radius: 4px;
-            margin-bottom: 20px;
+            margin-bottom: 16px;
         }
 
         .alert.success {
@@ -278,7 +284,7 @@
             display: flex;
             gap: 10px;
             flex-wrap: wrap;
-            margin-bottom: 20px;
+            margin-bottom: 16px;
         }
 
         .modal {
@@ -309,7 +315,7 @@
         }
 
         .modal-header {
-            margin-bottom: 20px;
+            margin-bottom: 16px;
             padding-bottom: 15px;
             border-bottom: 2px solid #f0f0f0;
         }
@@ -337,7 +343,7 @@
             border: 2px solid #e0e0e0;
             border-radius: 8px;
             padding: 20px;
-            margin-bottom: 20px;
+            margin-bottom: 16px;
             transition: all 0.3s ease;
         }
 
@@ -484,39 +490,32 @@
 <body>
     <div class="container">
         <header>
-            <h1>🐴 Horse Staple Scheduler</h1>
-            <p class="subtitle">Admin Panel - Manage groups and schedule services</p>
+            <h1>🐴 Stalldienstplaner</h1>
+            <p class="subtitle">Admin Panel - Gruppen verwalten, Pläne generieren</p>
         </header>
 
         <div class="tabs">
             <button class="tab-btn active" data-tab="dashboard">📊 Dashboard</button>
-            <button class="tab-btn" data-tab="groups">👥 Groups & Members</button>
-            <button class="tab-btn" data-tab="schedule">📅 Schedule</button>
+            <button class="tab-btn" data-tab="groups">👥 Gruppen & Mitglieder</button>
+            <button class="tab-btn" data-tab="schedule">📅 Plan</button>
         </div>
 
         <!-- Dashboard Tab -->
         <div id="dashboard" class="tab-content active">
-            <h2>Dashboard</h2>
+            <h2>📊 Dashboard</h2>
             <div class="stats" id="stats">
                 <div class="stat-card">
                     <div class="stat-number">-</div>
-                    <div class="stat-label">Total Groups</div>
+                    <div class="stat-label">Gruppen</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-number">-</div>
-                    <div class="stat-label">Total Members</div>
+                    <div class="stat-label">Mitglieder</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-number">-</div>
-                    <div class="stat-label">Scheduled Slots</div>
+                    <div class="stat-label">Slots gesamt</div>
                 </div>
-            </div>
-
-            <h3 style="margin-top: 30px; margin-bottom: 15px;">Quick Actions</h3>
-            <div class="btn-group">
-                <button onclick="openCreateGroupModal()">+ Create Group</button>
-                <button class="secondary" onclick="generateSchedule()">Generate Schedule</button>
-                <button class="secondary" onclick="refreshStats()">Refresh Stats</button>
             </div>
 
             <div id="dashboardAlert" style="margin-top: 20px;"></div>
@@ -524,10 +523,10 @@
 
         <!-- Groups Tab -->
         <div id="groups" class="tab-content">
-            <h2>Groups & Members Management</h2>
-            <button onclick="openCreateGroupModal()" style="margin-bottom: 20px;">+ Create New Group</button>
+            <h2>👥 Gruppen & Mitglieder</h2>
+            <button onclick="openCreateGroupModal()" style="margin-bottom: 8px;">+ Neue Gruppe</button>
 
-            <div id="groupsAlert" style="margin-bottom: 20px;"></div>
+            <div id="groupsAlert" style="margin-bottom: 16px;"></div>
             <div id="groupsContainer">
                 <div style="text-align: center; padding: 40px;">
                     <div class="loading"></div>
@@ -538,13 +537,13 @@
 
         <!-- Schedule Tab -->
         <div id="schedule" class="tab-content">
-            <h2>📅 Schedule Management</h2>
+            <h2>📅 Stalldienstplan Management</h2>
 
-            <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+            <div style="background: #f5f5f5; padding: 20px; border-radius: 8px; margin-bottom: 16px;">
                 <div style="display: flex; gap: 15px; flex-wrap: wrap; align-items: center;">
                     <div>
                         <label style="display: block; margin-bottom: 8px; font-weight: 500; font-size: 14px;">
-                            Select Quarter:
+                            Quartal auswählen:
                         </label>
                         <select id="scheduleQuarter" onchange="loadScheduleDetails()" style="padding: 8px 12px; border: 1px
                             solid #ddd; border-radius: 4px;">
@@ -557,7 +556,7 @@
 
                     <div>
                         <label style="display: block; margin-bottom: 8px; font-weight: 500; font-size: 14px;">
-                            Year:
+                            Jahr:
                         </label>
                         <input type="number" id="scheduleYear" min="2024" max="2030" onchange="loadScheduleDetails()"
                             value="2025"
@@ -566,20 +565,20 @@
 
                     <button onclick="runScheduler()"
                         style="background: #667eea; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; margin-top: 22px;">
-                        🚀 Run Scheduler
+                        🚀 Plan generieren
                     </button>
 
                     <button onclick="loadScheduleDetails()"
                         style="background: #6c757d; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; margin-top: 22px;">
-                        📋 View Schedule
+                        📋 Plan anzeigen
                     </button>
                 </div>
             </div>
 
             <!-- Schedule Stats -->
             <div id="scheduleStats"
-                style="display: none; background: #f9f9f9; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
-                <h3>📊 Stats for <span id="statsQuarterLabel"></span></h3>
+                style="display: none; background: #f9f9f9; padding: 20px; border-radius: 8px; margin-bottom: 16px;">
+                <h3>📊 Statistik für <span id="statsQuarterLabel"></span></h3>
                 <div id="statsContent"
                     style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 8px;">
                 </div>
@@ -587,8 +586,8 @@
 
             <!-- Problems Alert -->
             <div id="problemsAlert"
-                style="display: none; background: #fff3cd; border: 1px solid #ffc107; padding: 15px; border-radius: 4px; margin-bottom: 20px; color: #856404;">
-                <strong>⚠️ Issues Found:</strong>
+                style="display: none; background: #fff3cd; border: 1px solid #ffc107; padding: 15px; border-radius: 4px; margin-bottom: 16px; color: #856404;">
+                <strong>⚠️ Problem gefunden:</strong>
                 <ul id="problemsList" style="margin: 10px 0 0 20px;"></ul>
             </div>
 
@@ -612,45 +611,6 @@
                     </table>
                 </div>
             </div>
-
-            <!-- Schedule Stats -->
-            <div id="scheduleStats"
-                style="display: none; background: #f9f9f9; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
-                <h3>📊 Stats for <span id="statsQuarterLabel"></span></h3>
-                <div id="statsContent"
-                    style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
-                </div>
-            </div>
-
-            <!-- Problems Alert -->
-            <div id="problemsAlert"
-                style="display: none; background: #fff3cd; border: 1px solid #ffc107; padding: 15px; border-radius: 4px; margin-bottom: 20px; color: #856404;">
-                <strong>⚠️ Issues Found:</strong>
-                <ul id="problemsList" style="margin: 10px 0 0 20px;"></ul>
-            </div>
-
-            <!-- Schedule Table -->
-            <div id="scheduleTableContainer" style="display: none;">
-                <h3>📅 Schedule for <span id="scheduleQuarterLabel"></span></h3>
-                <div style="overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-                        <thead style="background: #f5f5f5;">
-                            <tr>
-                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Date</th>
-                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Time</th>
-                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Holiday</th>
-                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Assigned
-                                    Group</th>
-                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Members</th>
-                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody id="scheduleTableBody">
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
 
         <script>
             // ============ SCHEDULE MANAGEMENT ============
@@ -856,9 +816,9 @@
 
                 // Summary stats
                 const summaryStats = [
-                    { label: 'Total Slots', value: stats.total_slots, icon: '📊' },
-                    { label: 'Assigned', value: stats.assigned_slots, icon: '✅' },
-                    stats.unassigned_slots > 0 ? { label: 'Unassigned', value: stats.unassigned_slots, icon: '⚠️'} : undefined
+                    { label: 'Alle Dienste', value: stats.total_slots, icon: '📊' },
+                    { label: 'Zugewiesen', value: stats.assigned_slots, icon: '✅' },
+                    stats.unassigned_slots > 0 ? { label: 'Offen', value: stats.unassigned_slots, icon: '⚠️'} : undefined
                 ];
 
                 summaryStats.forEach(stat => {
@@ -880,8 +840,8 @@
                     const holidays = stats.holidays_per_group[group] || 0;
                     card.innerHTML = `
                         <div style="font-size: 12px; color: #666; text-transform: uppercase;">${group}</div>
-                        <div style="font-size: 20px; font-weight: 600; color: #333;">${count} services</div>
-                        <div style="font-size: 12px; color: #999; margin-top: 5px;">(${holidays} holidays)</div>`;
+                        <div style="font-size: 20px; font-weight: 600; color: #333;">${count} Dienste</div>
+                        <div style="font-size: 12px; color: #999; margin-top: 5px;">(${holidays} Feiertage)</div>`;
                     statsContent.appendChild(card);
                 });
             }
@@ -955,29 +915,29 @@
         <div class="modal-content">
             <div class="modal-header">
                 <span class="close-btn" onclick="closeModal('addMemberModal')">&times;</span>
-                <h2>Add Member to Group</h2>
+                <h2>Mitglied zu Gruppe hinzufügen</h2>
             </div>
             <form onsubmit="addMember(event)">
                 <input type="hidden" id="groupIdForMember">
 
                 <div class="form-group">
-                    <label>Member Name:</label>
+                    <label>Mitglied Name:</label>
                     <input type="text" id="memberName" required>
                 </div>
 
                 <div class="form-group">
                     <div class="checkbox-item">
                         <input type="checkbox" id="isLeader">
-                        <label for="isLeader">👑 Make Group Leader</label>
+                        <label for="isLeader">👑 Gruppenverantwortlich</label>
                     </div>
                     <div class="leader-info">
-                        ⚠️ Only ONE leader per group allowed
+                        ⚠️ Nur ein gruppenverantwortlicher pro Gruppe
                     </div>
                 </div>
 
                 <div style="display: flex; gap: 10px;">
-                    <button type="submit">Add Member</button>
-                    <button type="button" class="secondary" onclick="closeModal('addMemberModal')">Cancel</button>
+                    <button type="submit">Mitglied hinzufügen</button>
+                    <button type="button" class="secondary" onclick="closeModal('addMemberModal')">Abbrechen</button>
                 </div>
             </form>
         </div>
@@ -1218,7 +1178,7 @@
                         <div class="group-card">
                             <div class="group-header">
                                 <div class="group-name">${group.group_name}</div>
-                                <button class="secondary small" onclick="openAddMemberModal('${group.group_id}')">+ Add Member</button>
+                                <button class="secondary small" onclick="openAddMemberModal('${group.group_id}')">+ Mitglied hinzufügen</button>
                             </div>
                             
                             <div class="group-constraints">
@@ -1240,6 +1200,9 @@
                                             <div class="member-actions">
                                                 <button class="btn-copy secondary small" onclick="copyToClipboard('${window.location.origin}/member/${member.member_id}/${member.nonce}')">
                                                     📋 Copy URL
+                                                </button>
+                                                <button class="btn-copy secondary small" onclick="window.open('${window.location.origin}/member/${member.member_id}/${member.nonce}')">
+                                                    🔗 Member Page
                                                 </button>
                                                 ${member.is_leader ? `
                                                     <button class="small warning" onclick="removeLeaderStatus('${member.member_id}')">
@@ -1280,15 +1243,15 @@
                 const statsHtml = `
                     <div class="stat-card">
                         <div class="stat-number">${stats.total_groups || 0}</div>
-                        <div class="stat-label">Total Groups</div>
+                        <div class="stat-label">Gruppen</div>
                     </div>
                     <div class="stat-card">
                         <div class="stat-number">${stats.total_members || 0}</div>
-                        <div class="stat-label">Total Members</div>
+                        <div class="stat-label">Mitglieder</div>
                     </div>
                     <div class="stat-card">
                         <div class="stat-number">${stats.total_slots || 0}</div>
-                        <div class="stat-label">Scheduled Slots</div>
+                        <div class="stat-label">Slots gesamt</div>
                     </div>
                 `;
                 document.getElementById('stats').innerHTML = statsHtml;

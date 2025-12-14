@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🐴 Stallplaner: {{ .member_name }}</title>
+    <title>🐴 Stalldienstplaner - {{ .member_name }}</title>
     <style>
         * {
             margin: 0;
@@ -86,7 +86,7 @@
             border: 1px solid #ffc107;
             padding: 12px;
             border-radius: 4px;
-            margin-bottom: 20px;
+            margin-bottom: 16px;
             font-size: 14px;
             color: #856404;
         }
@@ -296,7 +296,7 @@
 
             .quarter-btn {
                 width: 100%;
-                margin-bottom: 20px;
+                margin-bottom: 16px;
             }
 
             .day-header {
@@ -318,7 +318,7 @@
 <body>
     <div class="container">
         <header>
-            <h1>🐴 Stallplaner: {{ .member_name }}</h1>
+            <h1>🐴 Stalldienstplaner: {{ .member_name }}</h1>
             <p class="subtitle">Trage bitte deine Verfügbarkeit ein</p>
         </header>
 
@@ -621,8 +621,8 @@
                     </div>
 
                     <div class="slots-container">
-                        ${slots.morning ? renderSlot(slots.morning, '🌅', 'Morning', isDeadlinePassed) : ''}
-                        ${slots.evening ? renderSlot(slots.evening, '🌆', 'Evening', isDeadlinePassed) : ''}
+                        ${slots.morning ? renderSlot(slots.morning, '🌅', 'Morgens', isDeadlinePassed) : ''}
+                        ${slots.evening ? renderSlot(slots.evening, '🌆', 'Abends', isDeadlinePassed) : ''}
                     </div>
                 </div>
             `;
