@@ -709,6 +709,13 @@
                         renderScheduleTable(slots, quarter, year);
                     })
                     .catch(err => alert(`Failed to load schedule: ${err.message}`));
+
+                fetch(`/admin/schedule/${quarter}/${year}/stats`)
+                    .then(r => r.json())
+                    .then(stats => {
+                        displayScheduleStats(stats);
+                    })
+                    .catch(err => alert(`Request failed: ${err.message}`));
             }
 
             async function renderScheduleTable(slots, quarter, year) {
@@ -836,6 +843,8 @@
             }
 
             function displayScheduleStats(stats) {
+                console.log("displayScheduleStats")
+
                 document.getElementById('scheduleStats').style.display = 'block';
                 document.getElementById('statsQuarterLabel').textContent = `${stats.quarter} ${stats.year}`;
 
