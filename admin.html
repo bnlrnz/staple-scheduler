@@ -589,7 +589,7 @@
 
             <!-- Schedule Table -->
             <div id="scheduleTableContainer" style="display: none;">
-                <h3>📅 Schedule for <span id="scheduleQuarterLabel"></span></h3>
+                <h3>Schedule for <span id="scheduleQuarterLabel"></span></h3>
                 <div style="overflow-x: auto;">
                     <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
                         <thead style="background: #f5f5f5;">
@@ -600,7 +600,6 @@
                                 <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Assigned Group</th>
                                 <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Members</th>
                                 <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Status</th>
-                                <th style="padding: 12px; text-align: center; border-bottom: 2px solid #ddd;">Action</th>
                             </tr>
                         </thead>
                         <tbody id="scheduleTableBody">
@@ -712,11 +711,20 @@
                     .catch(err => alert(`Failed to load schedule: ${err.message}`));
             }
 
-            function renderScheduleTable(slots, quarter, year) {
+            async function renderScheduleTable(slots, quarter, year) {
                 const tbody = document.getElementById('scheduleTableBody');
                 tbody.innerHTML = '';
                 document.getElementById('scheduleQuarterLabel').textContent = quarter + ' ' + year;
                 document.getElementById('scheduleTableContainer').style.display = 'block';
+
+                // Load available groups first
+                let groups = [];
+                try {
+                    const groupsResponse = await fetch('/admin/groups');
+                    groups = await groupsResponse.json() || [];
+                } catch (e) {
+                    console.error('Failed to load groups:', e);
+                }
 
                 // Group slots by date first
                 const slotsByDate = {};
@@ -756,11 +764,13 @@
                             holidayDisplay = slot.special_name;
                         }
 
+                        // Members list
                         let membersList = 'none assigned';
                         if (slot.assigned_members && slot.assigned_members.length > 0) {
                             membersList = slot.assigned_members.join(', ');
                         }
 
+                        // Status
                         let statusDisplay = '';
                         if (slot.problems && slot.problems.length > 0) {
                             statusDisplay = '<span style="color: #dc3545; font-size: 12px;">' + slot.problems[0] + '</span>';
@@ -768,21 +778,62 @@
                             statusDisplay = '<span style="color: #28a745; font-size: 12px;">✅ OK</span>';
                         }
 
+                        // Create group dropdown
+                        const groupOptions = groups.map(g => 
+                            `<option value="${g.group_id}" ${slot.assigned_group_id === g.group_id ? 'selected' : ''}>${g.group_name}</option>`
+                        ).join('');
+
                         const row = document.createElement('tr');
                         row.style.borderBottom = '1px solid #eee';
-                        row.innerHTML = 
-                            '<td style="padding: 12px;">' + formattedDate + '</td>' +
-                            '<td style="padding: 12px;">' + timeEmoji + ' ' + timeLabel + '</td>' +
-                            '<td style="padding: 12px;">' + holidayDisplay + '</td>' +
-                            '<td style="padding: 12px; font-weight: 500; color: #667eea;">' + (slot.assigned_group || 'unassigned') + '</td>' +
-                            '<td style="padding: 12px; font-size: 13px;">' + membersList + '</td>' +
-                            '<td style="padding: 12px;">' + statusDisplay + '</td>' +
-                            '<td style="padding: 12px; text-align: center;"><button onclick="openAssignModal(\'' + slot.slot_id + '\', \'' + (slot.assigned_group_id || '') + '\')" style="padding: 5px 10px; background: #6c757d; color: white; border: none; border-radius: 3px; cursor: pointer; font-size: 12px;">Edit</button></td>';
+                        row.innerHTML = `
+                            <td style="padding: 12px;">${formattedDate}</td>
+                            <td style="padding: 12px;">${timeEmoji} ${timeLabel}</td>
+                            <td style="padding: 12px;">${holidayDisplay}</td>
+                            <td style="padding: 12px;">
+                                <select onchange="assignSlotGroup('${slot.slot_id}', this.value)" 
+                                        style="padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; cursor: pointer;">
+                                    <option value="">-- Unassigned --</option>
+                                    ${groupOptions}
+                                </select>
+                            </td>
+                            <td style="padding: 12px; font-size: 13px;">${membersList}</td>
+                            <td style="padding: 12px;">${statusDisplay}</td>
+                        `;
                         tbody.appendChild(row);
                     });
                 });
             }
 
+            // Function to assign slot to group
+            async function assignSlotGroup(slotId, groupId) {
+                if (!groupId) {
+                    console.log('Unassigning slot:', slotId);
+                    return;
+                }
+
+                try {
+                    const response = await fetch(`/admin/schedule/assign/${slotId}`, {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ group_id: groupId })
+                    });
+
+                    const data = await response.json();
+                    
+                    if (data.success || response.ok) {
+                        console.log('Slot assigned successfully:', data.message);
+                        // Reload schedule to show updated assignments
+                        loadScheduleDetails();
+                    } else {
+                        alert('Error: ' + (data.error || 'Failed to assign slot'));
+                    }
+                } catch (error) {
+                    console.error('Error assigning slot:', error);
+                    alert('Error assigning slot: ' + error.message);
+                }
+            }
 
             function displayScheduleStats(stats) {
                 document.getElementById('scheduleStats').style.display = 'block';
@@ -839,33 +890,6 @@
                     li.style.marginBottom = '5px';
                     list.appendChild(li);
                 });
-            }
-
-            function openAssignModal(slotID, currentGroupID) {
-                const groupSelect = prompt('Enter new Group ID (or leave empty to keep current):');
-                if (groupSelect === null) return;
-
-                const newGroupID = groupSelect.trim() || currentGroupID;
-                if (!newGroupID) {
-                    alert('No group selected');
-                    return;
-                }
-
-                fetch(`/admin/schedule/assign/${slotID}`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ group_id: newGroupID })
-                })
-                    .then(r => r.json())
-                    .then(data => {
-                        if (data.success) {
-                            alert(`Slot assigned to ${data.message}`);
-                            loadScheduleDetails();
-                        } else {
-                            alert(`Error: ${data.error}`);
-                        }
-                    })
-                    .catch(err => alert(`Failed: ${err.message}`));
             }
 
             // Initialize on page load
