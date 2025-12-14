@@ -527,7 +527,7 @@
         function renderAvailability() {
             // Filter slots for current quarter
             const quarterSlots = allSlots.filter(slot => 
-                slot.quarter === currentQuarter
+                slot.quarter === currentQuarter && slot.service_date.includes(currentQuarterYear)
             );
 
             const config = quarterConfig[currentQuarter];
