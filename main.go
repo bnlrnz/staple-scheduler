@@ -447,7 +447,7 @@ func (a *App) MarkAvailability(c *gin.Context) {
 
 	var req struct {
 		SlotID string `json:"slot_id" binding:"required"`
-		Status string `json:"status" binding:"required,oneof=available not_available maybe"`
+		Status string `json:"status" binding:"required,oneof=available unavailable maybe"`
 	}
 
 	if err := c.BindJSON(&req); err != nil {
