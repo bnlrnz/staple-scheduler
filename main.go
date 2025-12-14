@@ -584,8 +584,19 @@ func serveAdminPanel(c *gin.Context) {
 }
 
 // Serve member panel
-func serveMemberPanel(c *gin.Context) {
-	c.File("member.html")
+func (a *App) serveMemberPanel(c *gin.Context) {
+	memberID := c.Param("member_id")
+	var member_name string
+	err := a.db.QueryRow("SELECT member_name FROM members WHERE member_id = ?", memberID).Scan(&member_name)
+
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to fetch member by ID: %s", memberID)})
+		return
+	}
+
+	c.HTML(http.StatusOK, "member.html", gin.H{
+		"member_name": member_name,
+	})
 }
 
 // Main
@@ -605,6 +616,8 @@ func main() {
 
 	// Setup Gin router
 	router := gin.Default()
+
+	router.LoadHTMLGlob("./*.html")
 
 	// Serve static files
 	router.GET("/", serveAdminPanel)
@@ -638,7 +651,7 @@ func main() {
 	router.GET("/holidays", app.GetHolidays)
 
 	// Member panel view
-	router.GET("/member/:member_id/:nonce", serveMemberPanel)
+	router.GET("/member/:member_id/:nonce", app.serveMemberPanel)
 
 	// Health check
 	router.GET("/health", func(c *gin.Context) {
