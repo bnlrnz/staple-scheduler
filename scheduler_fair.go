@@ -361,7 +361,10 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	var lastAssignedDate string
 	for _, slot := range slots {
 		slotID := slot["slot_id"].(string)
+
 		serviceDate := slot["service_date"].(string)
+		parsedDate, _ := time.Parse("2006-01-02", serviceDate)
+
 		isSpecial := slot["is_special"].(bool)
 		dayName := slot["day_name"].(string)
 
@@ -385,7 +388,6 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			}
 
 			// Check day of week
-			parsedDate, _ := time.Parse("2006-01-02", serviceDate)
 			dayOfWeek := parsedDate.Weekday()
 
 			if dayOfWeek == time.Saturday && !g.ServesSaturday {
@@ -432,15 +434,21 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 				return !iUsedToday // Prefer groups that haven't been used today
 			}
 
+			fmt.Printf("Prio 0\n")
+
 			// First priority: least total services
 			if eligibleGroups[i].ServiceCount != eligibleGroups[j].ServiceCount {
 				return eligibleGroups[i].ServiceCount < eligibleGroups[j].ServiceCount
 			}
 
+			fmt.Printf("Prio 1\n")
+
 			// Second priority: for holidays, least holiday assignments
 			if isSpecial && eligibleGroups[i].HolidayCount != eligibleGroups[j].HolidayCount {
 				return eligibleGroups[i].HolidayCount < eligibleGroups[j].HolidayCount
 			}
+
+			fmt.Printf("Prio 2\n")
 
 			// Third priority: longest time gap since last service (prefer groups that haven't served recently)
 			// If a group has never served (LastServiceDate is zero), it should come first
@@ -455,8 +463,13 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 				return false
 			}
 
+			fmt.Printf("Prio 3\n")
+
+			iDaysSinceService := parsedDate.Sub(iLastService)
+			jDaysSinceService := parsedDate.Sub(jLastService)
+
 			// Both have served or both haven't - compare dates (earlier is better = longer gap)
-			return iLastService.Before(jLastService)
+			return iDaysSinceService < jDaysSinceService
 		})
 
 		// Assign to least-loaded group
