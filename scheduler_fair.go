@@ -34,8 +34,8 @@ func (a *App) RunScheduleQuarter(c *gin.Context) {
 	stats, _ := a.getScheduleStatsInternal(req.Quarter, fmt.Sprintf("%d", req.Year))
 
 	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": fmt.Sprintf("Schedule generated for %s %d", req.Quarter, req.Year),
+		"success":  true,
+		"message":  fmt.Sprintf("Schedule generated for %s %d", req.Quarter, req.Year),
 		"problems": problems,
 		"stats":    stats,
 	})
@@ -97,15 +97,15 @@ func (a *App) GetScheduleDetails(c *gin.Context) {
 		}
 
 		slot := map[string]interface{}{
-			"slot_id":          slotID,
-			"slot_type":        slotType,
-			"service_date":     serviceDate,
-			"day_name":         dayName,
-			"is_special":       isSpecial,
-			"special_name":     specialNameStr,
-			"assigned_group":   groupName,
+			"slot_id":           slotID,
+			"slot_type":         slotType,
+			"service_date":      serviceDate,
+			"day_name":          dayName,
+			"is_special":        isSpecial,
+			"special_name":      specialNameStr,
+			"assigned_group":    groupName,
 			"assigned_group_id": groupID,
-			"assigned_members": members,
+			"assigned_members":  members,
 		}
 
 		slots = append(slots, slot)
@@ -321,15 +321,15 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	defer groupRows.Close()
 
 	type GroupInfo struct {
-		ID                string
-		Name              string
-		ServesSaturday    bool
-		ServesSunday      bool
-		ServesHoliday     bool
-		ServiceCount      int
-		HolidayCount      int
-		LastServiceDate   time.Time
-		CurrentDateUse    int // How many slots on current date (0 or 1)
+		ID              string
+		Name            string
+		ServesSaturday  bool
+		ServesSunday    bool
+		ServesHoliday   bool
+		ServiceCount    int
+		HolidayCount    int
+		LastServiceDate time.Time
+		CurrentDateUse  int // How many slots on current date (0 or 1)
 	}
 
 	var groups []GroupInfo
@@ -397,14 +397,14 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			}
 
 			// Check member availability
-			// DEFAULT: members are considered available unless they explicitly marked as not_available
-			// Count members who are NOT marked as not_available for this slot
+			// DEFAULT: members are considered available unless they explicitly marked as unavailable
+			// Count members who are NOT marked as unavailable for this slot
 			var availableMembers int
 			a.db.QueryRow(
 				`SELECT COUNT(*) FROM members m
 				 WHERE m.group_id = ? AND m.member_id NOT IN (
 				   SELECT DISTINCT ma.member_id FROM member_availability ma
-				   WHERE ma.slot_id = ? AND ma.availability_status = 'not_available'
+				   WHERE ma.slot_id = ? AND ma.availability_status = 'unavailable'
 				 )`,
 				g.ID, slotID,
 			).Scan(&availableMembers)

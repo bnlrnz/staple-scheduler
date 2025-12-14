@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS member_availability (
     availability_id TEXT PRIMARY KEY,
     member_id TEXT NOT NULL,
     slot_id TEXT NOT NULL,
-    availability_status TEXT NOT NULL, -- 'available', 'not_available', 'maybe'
+    availability_status TEXT NOT NULL, -- 'available', 'unavailable', 'maybe'
     marked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(member_id) REFERENCES members(member_id) ON DELETE CASCADE,
     FOREIGN KEY(slot_id) REFERENCES service_slots(slot_id) ON DELETE CASCADE,

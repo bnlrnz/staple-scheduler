@@ -59,7 +59,7 @@ type MemberAvailability struct {
 	AvailabilityID string `json:"availability_id"`
 	MemberID       string `json:"member_id"`
 	SlotID         string `json:"slot_id"`
-	Status         string `json:"status"` // available, not_available, maybe
+	Status         string `json:"status"` // available, unavailable, maybe
 	MarkedAt       string `json:"marked_at"`
 }
 
