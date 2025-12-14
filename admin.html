@@ -385,6 +385,13 @@
         .badge.leader {
             background: #d4edda;
             color: #155724;
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .badge.leader.disabled {
+            opacity: 0.5;
+            color: #777777;
         }
 
         .group-members {
@@ -599,10 +606,12 @@
                         <thead style="background: #f5f5f5;">
                             <tr>
                                 <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Tag</th>
-                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Feiertag</th>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Feiertag
+                                </th>
                                 <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Slot</th>
                                 <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Gruppe</th>
-                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Mitglieder</th>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Mitglieder
+                                </th>
                                 <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Status</th>
                             </tr>
                         </thead>
@@ -612,147 +621,147 @@
                 </div>
             </div>
 
-        <script>
-            // ============ SCHEDULE MANAGEMENT ============
+            <script>
+                // ============ SCHEDULE MANAGEMENT ============
 
-            function runScheduler() {
-                const quarter = document.getElementById('scheduleQuarter').value;
-                const year = parseInt(document.getElementById('scheduleYear').value);
+                function runScheduler() {
+                    const quarter = document.getElementById('scheduleQuarter').value;
+                    const year = parseInt(document.getElementById('scheduleYear').value);
 
-                if (!quarter || !year) {
-                    alert('Please select quarter and year');
-                    return;
-                }
-
-                console.log(`Running scheduler for ${quarter} ${year}`);
-
-                fetch('/admin/schedule/run', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ quarter, year })
-                })
-                    .then(r => r.json())
-                    .then(data => {
-                        if (data.success) {
-                            alert(`Schedule generated for ${quarter} ${year}`);
-
-                            // Show stats
-                            if (data.stats) {
-                                displayScheduleStats(data.stats);
-                            }
-
-                            // Show problems if any
-                            if (data.problems && data.problems.length > 0) {
-                                displayProblems(data.problems);
-                            }
-
-                            // Load schedule details
-                            loadScheduleDetails();
-                        } else {
-                            alert(`Error: ${data.error || 'Unknown error'}`);
-                        }
-                    })
-                    .catch(err => alert(`Request failed: ${err.message}`));
-            }
-
-            function loadScheduleDetails() {
-                const quarter = document.getElementById('scheduleQuarter').value;
-                const year = document.getElementById('scheduleYear').value;
-
-                fetch(`/admin/schedule/${quarter}/${year}/details`)
-                    .then(r => r.json())
-                    .then(slots => {
-                        if (!slots || slots.length === 0) {
-                            //alert('No schedule found for this quarter');
-                            displayProblems(['No schedule found for this quarter']);
-                            const tbody = document.getElementById('scheduleTableContainer').style.display = 'none';
-                            return;
-                        }
-                        displayProblems()
-                        renderScheduleTable(slots, quarter, year);
-                    })
-                    .catch(err => alert(`Failed to load schedule: ${err.message}`));
-
-                fetch(`/admin/schedule/${quarter}/${year}/stats`)
-                    .then(r => r.json())
-                    .then(stats => {
-                        displayScheduleStats(stats);
-                    })
-                    .catch(err => alert(`Request failed: ${err.message}`));
-            }
-
-            async function renderScheduleTable(slots, quarter, year) {
-                const tbody = document.getElementById('scheduleTableBody');
-                tbody.innerHTML = '';
-                document.getElementById('scheduleQuarterLabel').textContent = quarter + ' ' + year;
-                document.getElementById('scheduleTableContainer').style.display = 'block';
-
-                // Load available groups first
-                let groups = [];
-                try {
-                    const groupsResponse = await fetch('/admin/groups');
-                    groups = await groupsResponse.json() || [];
-                } catch (e) {
-                    console.error('Failed to load groups:', e);
-                }
-
-                // Group slots by date first
-                const slotsByDate = {};
-                slots.forEach(slot => {
-                    if (!slotsByDate[slot.service_date]) {
-                        slotsByDate[slot.service_date] = [];
+                    if (!quarter || !year) {
+                        alert('Please select quarter and year');
+                        return;
                     }
-                    slotsByDate[slot.service_date].push(slot);
-                });
 
-                // Sort each day's slots: morning first
-                Object.keys(slotsByDate).forEach(dateStr => {
-                    slotsByDate[dateStr].sort((a, b) => {
-                        // Morning comes before Evening
-                        if (a.slot_type === 'morning' && b.slot_type === 'evening') return -1;
-                        if (a.slot_type === 'evening' && b.slot_type === 'morning') return 1;
-                        return 0;
+                    console.log(`Running scheduler for ${quarter} ${year}`);
+
+                    fetch('/admin/schedule/run', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ quarter, year })
+                    })
+                        .then(r => r.json())
+                        .then(data => {
+                            if (data.success) {
+                                alert(`Schedule generated for ${quarter} ${year}`);
+
+                                // Show stats
+                                if (data.stats) {
+                                    displayScheduleStats(data.stats);
+                                }
+
+                                // Show problems if any
+                                if (data.problems && data.problems.length > 0) {
+                                    displayProblems(data.problems);
+                                }
+
+                                // Load schedule details
+                                loadScheduleDetails();
+                            } else {
+                                alert(`Error: ${data.error || 'Unknown error'}`);
+                            }
+                        })
+                        .catch(err => alert(`Request failed: ${err.message}`));
+                }
+
+                function loadScheduleDetails() {
+                    const quarter = document.getElementById('scheduleQuarter').value;
+                    const year = document.getElementById('scheduleYear').value;
+
+                    fetch(`/admin/schedule/${quarter}/${year}/details`)
+                        .then(r => r.json())
+                        .then(slots => {
+                            if (!slots || slots.length === 0) {
+                                //alert('No schedule found for this quarter');
+                                displayProblems(['No schedule found for this quarter']);
+                                const tbody = document.getElementById('scheduleTableContainer').style.display = 'none';
+                                return;
+                            }
+                            displayProblems()
+                            renderScheduleTable(slots, quarter, year);
+                        })
+                        .catch(err => alert(`Failed to load schedule: ${err.message}`));
+
+                    fetch(`/admin/schedule/${quarter}/${year}/stats`)
+                        .then(r => r.json())
+                        .then(stats => {
+                            displayScheduleStats(stats);
+                        })
+                        .catch(err => alert(`Request failed: ${err.message}`));
+                }
+
+                async function renderScheduleTable(slots, quarter, year) {
+                    const tbody = document.getElementById('scheduleTableBody');
+                    tbody.innerHTML = '';
+                    document.getElementById('scheduleQuarterLabel').textContent = quarter + ' ' + year;
+                    document.getElementById('scheduleTableContainer').style.display = 'block';
+
+                    // Load available groups first
+                    let groups = [];
+                    try {
+                        const groupsResponse = await fetch('/admin/groups');
+                        groups = await groupsResponse.json() || [];
+                    } catch (e) {
+                        console.error('Failed to load groups:', e);
+                    }
+
+                    // Group slots by date first
+                    const slotsByDate = {};
+                    slots.forEach(slot => {
+                        if (!slotsByDate[slot.service_date]) {
+                            slotsByDate[slot.service_date] = [];
+                        }
+                        slotsByDate[slot.service_date].push(slot);
                     });
-                });
 
-                // Render slots in date order with sorted slots
-                Object.keys(slotsByDate).sort().forEach(dateStr => {
-                    slotsByDate[dateStr].forEach(slot => {
-                        // Format date as "4. Jan. Samstag"
-                        const dateObj = new Date(slot.service_date);
-                        const formattedDate = dateObj.toLocaleDateString("de-DE", {weekday: 'long', day: 'numeric', month: 'long'});
+                    // Sort each day's slots: morning first
+                    Object.keys(slotsByDate).forEach(dateStr => {
+                        slotsByDate[dateStr].sort((a, b) => {
+                            // Morning comes before Evening
+                            if (a.slot_type === 'morning' && b.slot_type === 'evening') return -1;
+                            if (a.slot_type === 'evening' && b.slot_type === 'morning') return 1;
+                            return 0;
+                        });
+                    });
 
-                        const timeEmoji = slot.slot_type === 'morning' ? '🌅' : '🌙';
-                        const timeLabel = slot.slot_type === 'morning' ? 'Morgens' : 'Abends';
+                    // Render slots in date order with sorted slots
+                    Object.keys(slotsByDate).sort().forEach(dateStr => {
+                        slotsByDate[dateStr].forEach(slot => {
+                            // Format date as "4. Jan. Samstag"
+                            const dateObj = new Date(slot.service_date);
+                            const formattedDate = dateObj.toLocaleDateString("de-DE", { weekday: 'long', day: 'numeric', month: 'long' });
 
-                        // Show holiday name if special
-                        let holidayDisplay = '';
-                        if (slot.is_special && slot.special_name) {
-                            holidayDisplay = slot.special_name;
-                        }
+                            const timeEmoji = slot.slot_type === 'morning' ? '🌅' : '🌙';
+                            const timeLabel = slot.slot_type === 'morning' ? 'Morgens' : 'Abends';
 
-                        // Members list
-                        let membersList = 'nicht zugewiesen';
-                        if (slot.assigned_members && slot.assigned_members.length > 0) {
-                            membersList = slot.assigned_members.join(', ');
-                        }
+                            // Show holiday name if special
+                            let holidayDisplay = '';
+                            if (slot.is_special && slot.special_name) {
+                                holidayDisplay = slot.special_name;
+                            }
 
-                        // Status
-                        let statusDisplay = '';
-                        if (slot.problems && slot.problems.length > 0) {
-                            statusDisplay = '<span style="color: #dc3545; font-size: 12px;">' + slot.problems[0] + '</span>';
-                        } else if (slot.assigned_group) {
-                            statusDisplay = '<span style="color: #28a745; font-size: 12px;">✅ OK</span>';
-                        }
+                            // Members list
+                            let membersList = 'nicht zugewiesen';
+                            if (slot.assigned_members && slot.assigned_members.length > 0) {
+                                membersList = slot.assigned_members.join(', ');
+                            }
 
-                        // Create group dropdown
-                        const groupOptions = groups.map(g =>
-                            `<option value="${g.group_id}" ${slot.assigned_group_id === g.group_id ? 'selected' : ''}>${g.group_name}</option>`
-                        ).join('');
+                            // Status
+                            let statusDisplay = '';
+                            if (slot.problems && slot.problems.length > 0) {
+                                statusDisplay = '<span style="color: #dc3545; font-size: 12px;">' + slot.problems[0] + '</span>';
+                            } else if (slot.assigned_group) {
+                                statusDisplay = '<span style="color: #28a745; font-size: 12px;">✅ OK</span>';
+                            }
 
-                        const row = document.createElement('tr');
-                        row.style.borderBottom = '1px solid #eee';
-                        row.innerHTML = `
+                            // Create group dropdown
+                            const groupOptions = groups.map(g =>
+                                `<option value="${g.group_id}" ${slot.assigned_group_id === g.group_id ? 'selected' : ''}>${g.group_name}</option>`
+                            ).join('');
+
+                            const row = document.createElement('tr');
+                            row.style.borderBottom = '1px solid #eee';
+                            row.innerHTML = `
                             <td style="padding: 8px;">${formattedDate}</td>
                             <td style="padding: 8px;">${holidayDisplay}</td>
                             <td style="padding: 8px;">${timeEmoji} ${timeLabel}</td>
@@ -766,185 +775,186 @@
                             <td style="padding: 8px; font-size: 13px;">${membersList}</td>
                             <td style="padding: 8px;">${statusDisplay}</td>
                         `;
+                            tbody.appendChild(row);
+                        });
+                        const row = document.createElement('tr');
+                        row.style.borderBottom = '5px solid #eee';
                         tbody.appendChild(row);
                     });
-                    const row = document.createElement('tr');
-                    row.style.borderBottom = '5px solid #eee';
-                    tbody.appendChild(row);
-                });
-            }
-
-            // Function to assign slot to group
-            async function assignSlotGroup(slotId, groupId) {
-                if (!groupId) {
-                    console.log('Unassigning slot:', slotId);
-                    return;
                 }
 
-                try {
-                    const response = await fetch(`/admin/schedule/assign/${slotId}`, {
-                        method: 'PUT',
-                        headers: {
-                            'Content-Type': 'application/json'
-                        },
-                        body: JSON.stringify({ group_id: groupId })
-                    });
-
-                    const data = await response.json();
-
-                    if (data.success || response.ok) {
-                        console.log('Slot assigned successfully:', data.message);
-                        // Reload schedule to show updated assignments
-                        loadScheduleDetails();
-                    } else {
-                        alert('Error: ' + (data.error || 'Failed to assign slot'));
+                // Function to assign slot to group
+                async function assignSlotGroup(slotId, groupId) {
+                    if (!groupId) {
+                        console.log('Unassigning slot:', slotId);
+                        return;
                     }
-                } catch (error) {
-                    console.error('Error assigning slot:', error);
-                    alert('Error assigning slot: ' + error.message);
+
+                    try {
+                        const response = await fetch(`/admin/schedule/assign/${slotId}`, {
+                            method: 'PUT',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({ group_id: groupId })
+                        });
+
+                        const data = await response.json();
+
+                        if (data.success || response.ok) {
+                            console.log('Slot assigned successfully:', data.message);
+                            // Reload schedule to show updated assignments
+                            loadScheduleDetails();
+                        } else {
+                            alert('Error: ' + (data.error || 'Failed to assign slot'));
+                        }
+                    } catch (error) {
+                        console.error('Error assigning slot:', error);
+                        alert('Error assigning slot: ' + error.message);
+                    }
                 }
-            }
 
-            function displayScheduleStats(stats) {
-                console.log("displayScheduleStats")
+                function displayScheduleStats(stats) {
+                    console.log("displayScheduleStats")
 
-                document.getElementById('scheduleStats').style.display = 'block';
-                document.getElementById('statsQuarterLabel').textContent = `${stats.quarter} ${stats.year}`;
+                    document.getElementById('scheduleStats').style.display = 'block';
+                    document.getElementById('statsQuarterLabel').textContent = `${stats.quarter} ${stats.year}`;
 
-                const statsContent = document.getElementById('statsContent');
-                statsContent.innerHTML = '';
+                    const statsContent = document.getElementById('statsContent');
+                    statsContent.innerHTML = '';
 
-                // Summary stats
-                const summaryStats = [
-                    { label: 'Alle Dienste', value: stats.total_slots, icon: '📊' },
-                    { label: 'Zugewiesen', value: stats.assigned_slots, icon: '✅' },
-                    stats.unassigned_slots > 0 ? { label: 'Offen', value: stats.unassigned_slots, icon: '⚠️'} : undefined
-                ];
+                    // Summary stats
+                    const summaryStats = [
+                        { label: 'Alle Dienste', value: stats.total_slots, icon: '📊' },
+                        { label: 'Zugewiesen', value: stats.assigned_slots, icon: '✅' },
+                        stats.unassigned_slots > 0 ? { label: 'Offen', value: stats.unassigned_slots, icon: '⚠️' } : undefined
+                    ];
 
-                summaryStats.forEach(stat => {
-                    if (stat === undefined) {
-                        return
-                    }
-                    const card = document.createElement('div');
-                    card.style.cssText = 'background: white; padding: 15px; border-radius: 6px; border-left: 4px solid #667eea;';
-                    card.innerHTML = `
+                    summaryStats.forEach(stat => {
+                        if (stat === undefined) {
+                            return
+                        }
+                        const card = document.createElement('div');
+                        card.style.cssText = 'background: white; padding: 15px; border-radius: 6px; border-left: 4px solid #667eea;';
+                        card.innerHTML = `
                         <div style="font-size: 24px; margin-bottom: 5px;">${stat.icon} <span style="font-weight: 600; color: #333;">${stat.value}</span></div>
                         <div style="font-size: 12px; color: #666; text-transform: uppercase;">${stat.label}</div>`;
-                    statsContent.appendChild(card);
-                });
+                        statsContent.appendChild(card);
+                    });
 
-                // Services per group
-                Object.entries(stats.services_per_group).forEach(([group, count]) => {
-                    const card = document.createElement('div');
-                    card.style.cssText = 'background: white; padding: 15px; border-radius: 6px; border-left: 4px solid #6c757d;';
-                    const holidays = stats.holidays_per_group[group] || 0;
-                    card.innerHTML = `
+                    // Services per group
+                    Object.entries(stats.services_per_group).forEach(([group, count]) => {
+                        const card = document.createElement('div');
+                        card.style.cssText = 'background: white; padding: 15px; border-radius: 6px; border-left: 4px solid #6c757d;';
+                        const holidays = stats.holidays_per_group[group] || 0;
+                        card.innerHTML = `
                         <div style="font-size: 12px; color: #666; text-transform: uppercase;">${group}</div>
                         <div style="font-size: 20px; font-weight: 600; color: #333;">${count} Dienste</div>
                         <div style="font-size: 12px; color: #999; margin-top: 5px;">(${holidays} Feiertage)</div>`;
-                    statsContent.appendChild(card);
-                });
-            }
-
-            function displayProblems(problems) {
-                if (!problems || problems.length === 0) {
-                    document.getElementById('problemsAlert').style.display = 'none';
-                    return;
+                        statsContent.appendChild(card);
+                    });
                 }
 
-                document.getElementById('problemsAlert').style.display = 'block';
-                const list = document.getElementById('problemsList');
-                list.innerHTML = '';
+                function displayProblems(problems) {
+                    if (!problems || problems.length === 0) {
+                        document.getElementById('problemsAlert').style.display = 'none';
+                        return;
+                    }
 
-                problems.forEach(problem => {
-                    const li = document.createElement('li');
-                    li.textContent = problem;
-                    li.style.marginBottom = '5px';
-                    list.appendChild(li);
-                });
-            }
+                    document.getElementById('problemsAlert').style.display = 'block';
+                    const list = document.getElementById('problemsList');
+                    list.innerHTML = '';
 
-            // Initialize on page load
-            if (window.location.pathname.includes('/admin')) {
-                console.log('Admin page detected - Schedule tab is available');
-            }
-        </script>
-    </div>
+                    problems.forEach(problem => {
+                        const li = document.createElement('li');
+                        li.textContent = problem;
+                        li.style.marginBottom = '5px';
+                        list.appendChild(li);
+                    });
+                }
 
-    <!-- Create Group Modal -->
-    <div id="createGroupModal" class="modal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <span class="close-btn" onclick="closeModal('createGroupModal')">&times;</span>
-                <h2>Create New Group</h2>
-            </div>
-            <form onsubmit="createGroup(event)">
-                <div class="form-group">
-                    <label>Group Name:</label>
-                    <input type="text" id="groupName" required>
-                </div>
-
-                <div class="form-group">
-                    <label>Services:</label>
-                    <div class="checkbox-group">
-                        <div class="checkbox-item">
-                            <input type="checkbox" id="servesSaturday" checked>
-                            <label for="servesSaturday">Saturday</label>
-                        </div>
-                        <div class="checkbox-item">
-                            <input type="checkbox" id="servesSunday" checked>
-                            <label for="servesSunday">Sunday</label>
-                        </div>
-                        <div class="checkbox-item">
-                            <input type="checkbox" id="servesHoliday">
-                            <label for="servesHoliday">Holidays</label>
-                        </div>
-                    </div>
-                </div>
-
-                <div style="display: flex; gap: 10px;">
-                    <button type="submit">Create Group</button>
-                    <button type="button" class="secondary" onclick="closeModal('createGroupModal')">Cancel</button>
-                </div>
-            </form>
+                // Initialize on page load
+                if (window.location.pathname.includes('/admin')) {
+                    console.log('Admin page detected - Schedule tab is available');
+                }
+            </script>
         </div>
-    </div>
 
-    <!-- Add Member Modal -->
-    <div id="addMemberModal" class="modal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <span class="close-btn" onclick="closeModal('addMemberModal')">&times;</span>
-                <h2>Mitglied zu Gruppe hinzufügen</h2>
+        <!-- Create Group Modal -->
+        <div id="createGroupModal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <span class="close-btn" onclick="closeModal('createGroupModal')">&times;</span>
+                    <h2>Create New Group</h2>
+                </div>
+                <form onsubmit="createGroup(event)">
+                    <div class="form-group">
+                        <label>Group Name:</label>
+                        <input type="text" id="groupName" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Services:</label>
+                        <div class="checkbox-group">
+                            <div class="checkbox-item">
+                                <input type="checkbox" id="servesSaturday" checked>
+                                <label for="servesSaturday">Saturday</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <input type="checkbox" id="servesSunday" checked>
+                                <label for="servesSunday">Sunday</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <input type="checkbox" id="servesHoliday">
+                                <label for="servesHoliday">Holidays</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 10px;">
+                        <button type="submit">Create Group</button>
+                        <button type="button" class="secondary" onclick="closeModal('createGroupModal')">Cancel</button>
+                    </div>
+                </form>
             </div>
-            <form onsubmit="addMember(event)">
-                <input type="hidden" id="groupIdForMember">
-
-                <div class="form-group">
-                    <label>Mitglied Name:</label>
-                    <input type="text" id="memberName" required>
-                </div>
-
-                <div class="form-group">
-                    <div class="checkbox-item">
-                        <input type="checkbox" id="isLeader">
-                        <label for="isLeader">👑 Gruppenverantwortlich</label>
-                    </div>
-                    <div class="leader-info">
-                        ⚠️ Nur ein gruppenverantwortlicher pro Gruppe
-                    </div>
-                </div>
-
-                <div style="display: flex; gap: 10px;">
-                    <button type="submit">Mitglied hinzufügen</button>
-                    <button type="button" class="secondary" onclick="closeModal('addMemberModal')">Abbrechen</button>
-                </div>
-            </form>
         </div>
-    </div>
 
-    <!-- Copy Notification -->
-    <div id="copyNotification" style="
+        <!-- Add Member Modal -->
+        <div id="addMemberModal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <span class="close-btn" onclick="closeModal('addMemberModal')">&times;</span>
+                    <h2>Mitglied zu Gruppe hinzufügen</h2>
+                </div>
+                <form onsubmit="addMember(event)">
+                    <input type="hidden" id="groupIdForMember">
+
+                    <div class="form-group">
+                        <label>Mitglied Name:</label>
+                        <input type="text" id="memberName" required>
+                    </div>
+
+                    <div class="form-group">
+                        <div class="checkbox-item">
+                            <input type="checkbox" id="isLeader">
+                            <label for="isLeader">👑 Gruppenverantwortlich</label>
+                        </div>
+                        <div class="leader-info">
+                            ⚠️ Nur ein gruppenverantwortlicher pro Gruppe
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 10px;">
+                        <button type="submit">Mitglied hinzufügen</button>
+                        <button type="button" class="secondary"
+                            onclick="closeModal('addMemberModal')">Abbrechen</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Copy Notification -->
+        <div id="copyNotification" style="
         position: fixed;
         bottom: 20px;
         right: 20px;
@@ -956,225 +966,221 @@
         z-index: 2000;
         box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
     ">
-        ✓ Copied to clipboard!
-    </div>
+            ✓ Copied to clipboard!
+        </div>
 
-    <script>
-        const API_BASE = '';
+        <script>
+            const API_BASE = '';
 
-        // Tab switching
-        document.querySelectorAll('.tab-btn').forEach(btn => {
-            btn.addEventListener('click', function () {
-                const tabName = this.getAttribute('data-tab');
-                switchTab(tabName);
-            });
-        });
-
-        function switchTab(tabName) {
-            console.log('Switching to tab:', tabName);
-
-            document.querySelectorAll('.tab-content').forEach(tab => {
-                tab.classList.remove('active');
-            });
-
+            // Tab switching
             document.querySelectorAll('.tab-btn').forEach(btn => {
-                btn.classList.remove('active');
+                btn.addEventListener('click', function () {
+                    const tabName = this.getAttribute('data-tab');
+                    switchTab(tabName);
+                });
             });
 
-            console.log("Tyring to get element: " + tabName)
-            document.getElementById(tabName).classList.add('active');
-            document.querySelector(`[data-tab="${tabName}"]`).classList.add('active');
+            function switchTab(tabName) {
+                console.log('Switching to tab:', tabName);
 
-            if (tabName === 'groups') {
-                loadGroups();
-            } else if (tabName === 'dashboard') {
-                refreshStats();
-            } else if (tabName === 'schedule') {
-                loadScheduleDetails()
-            }
-        }
-
-        function openCreateGroupModal() {
-            document.getElementById('createGroupModal').classList.add('active');
-        }
-
-        function closeModal(modalId) {
-            document.getElementById(modalId).classList.remove('active');
-        }
-
-        function openAddMemberModal(groupId) {
-            document.getElementById('groupIdForMember').value = groupId;
-            document.getElementById('memberName').value = '';
-            document.getElementById('isLeader').checked = false;
-            document.getElementById('addMemberModal').classList.add('active');
-        }
-
-        function copyToClipboard(text) {
-            navigator.clipboard.writeText(text).then(() => {
-                const notification = document.getElementById('copyNotification');
-                notification.style.display = 'block';
-                setTimeout(() => {
-                    notification.style.display = 'none';
-                }, 2000);
-            });
-        }
-
-        async function createGroup(e) {
-            e.preventDefault();
-            const groupName = document.getElementById('groupName').value;
-            const servesSaturday = document.getElementById('servesSaturday').checked;
-            const servesSunday = document.getElementById('servesSunday').checked;
-            const servesHoliday = document.getElementById('servesHoliday').checked;
-
-            try {
-                const response = await fetch(`${API_BASE}/admin/groups`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        group_name: groupName,
-                        serves_saturday: servesSaturday,
-                        serves_sunday: servesSunday,
-                        serves_holiday: servesHoliday
-                    })
+                document.querySelectorAll('.tab-content').forEach(tab => {
+                    tab.classList.remove('active');
                 });
 
-                const data = await response.json();
-                if (response.ok) {
-                    showAlert('Group created successfully!', 'success', 'dashboardAlert');
-                    closeModal('createGroupModal');
-                    document.getElementById('groupName').value = '';
-                    refreshStats();
-                    if (document.getElementById('groups').classList.contains('active')) {
-                        loadGroups();
-                    }
-                } else {
-                    showAlert('Error creating group: ' + data.error, 'error', 'dashboardAlert');
-                }
-            } catch (error) {
-                showAlert('Error: ' + error.message, 'error', 'dashboardAlert');
-            }
-        }
-
-        async function addMember(e) {
-            e.preventDefault();
-            const groupId = document.getElementById('groupIdForMember').value;
-            const memberName = document.getElementById('memberName').value;
-            const isLeader = document.getElementById('isLeader').checked;
-
-            try {
-                const response = await fetch(`${API_BASE}/admin/members`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        member_name: memberName,
-                        group_id: groupId,
-                        is_leader: isLeader
-                    })
+                document.querySelectorAll('.tab-btn').forEach(btn => {
+                    btn.classList.remove('active');
                 });
 
-                const data = await response.json();
-                if (response.ok) {
-                    showAlert('Member added successfully!', 'success', 'groupsAlert');
-                    closeModal('addMemberModal');
+                console.log("Tyring to get element: " + tabName)
+                document.getElementById(tabName).classList.add('active');
+                document.querySelector(`[data-tab="${tabName}"]`).classList.add('active');
+
+                if (tabName === 'groups') {
                     loadGroups();
+                } else if (tabName === 'dashboard') {
                     refreshStats();
-                } else {
-                    showAlert('Error: ' + data.error, 'error', 'groupsAlert');
+                } else if (tabName === 'schedule') {
+                    loadScheduleDetails()
                 }
-            } catch (error) {
-                showAlert('Error: ' + error.message, 'error', 'groupsAlert');
             }
-        }
 
-        async function makeLeader(memberId) {
-            if (confirm('Make this member the group leader?')) {
+            function openCreateGroupModal() {
+                document.getElementById('createGroupModal').classList.add('active');
+            }
+
+            function closeModal(modalId) {
+                document.getElementById(modalId).classList.remove('active');
+            }
+
+            function openAddMemberModal(groupId) {
+                document.getElementById('groupIdForMember').value = groupId;
+                document.getElementById('memberName').value = '';
+                document.getElementById('isLeader').checked = false;
+                document.getElementById('addMemberModal').classList.add('active');
+            }
+
+            function copyToClipboard(text) {
+                navigator.clipboard.writeText(text).then(() => {
+                    const notification = document.getElementById('copyNotification');
+                    notification.style.display = 'block';
+                    setTimeout(() => {
+                        notification.style.display = 'none';
+                    }, 2000);
+                });
+            }
+
+            async function createGroup(e) {
+                e.preventDefault();
+                const groupName = document.getElementById('groupName').value;
+                const servesSaturday = document.getElementById('servesSaturday').checked;
+                const servesSunday = document.getElementById('servesSunday').checked;
+                const servesHoliday = document.getElementById('servesHoliday').checked;
+
                 try {
-                    const response = await fetch(`${API_BASE}/admin/members/${memberId}`, {
-                        method: 'PUT',
+                    const response = await fetch(`${API_BASE}/admin/groups`, {
+                        method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ is_leader: true })
+                        body: JSON.stringify({
+                            group_name: groupName,
+                            serves_saturday: servesSaturday,
+                            serves_sunday: servesSunday,
+                            serves_holiday: servesHoliday
+                        })
                     });
 
+                    const data = await response.json();
                     if (response.ok) {
-                        showAlert('Leader status assigned!', 'success', 'groupsAlert');
-                        loadGroups();
+                        showAlert('Group created successfully!', 'success', 'dashboardAlert');
+                        closeModal('createGroupModal');
+                        document.getElementById('groupName').value = '';
+                        refreshStats();
+                        if (document.getElementById('groups').classList.contains('active')) {
+                            loadGroups();
+                        }
                     } else {
-                        const data = await response.json();
+                        showAlert('Error creating group: ' + data.error, 'error', 'dashboardAlert');
+                    }
+                } catch (error) {
+                    showAlert('Error: ' + error.message, 'error', 'dashboardAlert');
+                }
+            }
+
+            async function addMember(e) {
+                e.preventDefault();
+                const groupId = document.getElementById('groupIdForMember').value;
+                const memberName = document.getElementById('memberName').value;
+                const isLeader = document.getElementById('isLeader').checked;
+
+                try {
+                    const response = await fetch(`${API_BASE}/admin/members`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            member_name: memberName,
+                            group_id: groupId,
+                            is_leader: isLeader
+                        })
+                    });
+
+                    const data = await response.json();
+                    if (response.ok) {
+                        showAlert('Member added successfully!', 'success', 'groupsAlert');
+                        closeModal('addMemberModal');
+                        loadGroups();
+                        refreshStats();
+                    } else {
                         showAlert('Error: ' + data.error, 'error', 'groupsAlert');
                     }
                 } catch (error) {
                     showAlert('Error: ' + error.message, 'error', 'groupsAlert');
                 }
             }
-        }
 
-        async function removeLeaderStatus(memberId) {
-            if (confirm('Remove leader status from this member?')) {
-                try {
-                    const response = await fetch(`${API_BASE}/admin/members/${memberId}/leader`, {
-                        method: 'DELETE'
-                    });
+            async function toggleLeader(element) {
+                console.log(element)
+                memberId = element.id
+                if (element.checked === true) {
+                    try {
+                        const response = await fetch(`${API_BASE}/admin/members/${memberId}`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ is_leader: true })
+                        });
 
-                    if (response.ok) {
-                        showAlert('Leader status removed', 'success', 'groupsAlert');
-                        loadGroups();
-                    } else {
-                        showAlert('Error removing leader status', 'error', 'groupsAlert');
+                        if (response.ok) {
+                            element.parentNode.class = "badge leader";
+                        } else {
+                            const data = await response.json();
+                            showAlert('Error: ' + data.error, 'error', 'groupsAlert');
+                        }
+                    } catch (error) {
+                        showAlert('Error: ' + error.message, 'error', 'groupsAlert');
                     }
-                } catch (error) {
-                    showAlert('Error: ' + error.message, 'error', 'groupsAlert');
+                } else {
+                    try {
+                        const response = await fetch(`${API_BASE}/admin/members/${memberId}/leader`, {
+                            method: 'DELETE'
+                        });
+
+                        if (response.ok) {
+                            element.parentNode.class = "badge leader disabled";
+                        } else {
+                            showAlert('Error removing leader status', 'error', 'groupsAlert');
+                        }
+                    } catch (error) {
+                        showAlert('Error: ' + error.message, 'error', 'groupsAlert');
+                    }
                 }
             }
-        }
 
-        async function deleteMember(memberId) {
-            if (confirm('Delete this member? This action cannot be undone.')) {
-                try {
-                    const response = await fetch(`${API_BASE}/admin/members/${memberId}`, {
-                        method: 'DELETE'
-                    });
+            async function deleteMember(memberId) {
+                if (confirm('Delete this member? This action cannot be undone.')) {
+                    try {
+                        const response = await fetch(`${API_BASE}/admin/members/${memberId}`, {
+                            method: 'DELETE'
+                        });
 
-                    if (response.ok) {
-                        showAlert('Member deleted successfully', 'success', 'groupsAlert');
-                        loadGroups();
-                        refreshStats();
-                    } else {
-                        showAlert('Error deleting member', 'error', 'groupsAlert');
+                        if (response.ok) {
+                            showAlert('Member deleted successfully', 'success', 'groupsAlert');
+                            loadGroups();
+                            refreshStats();
+                        } else {
+                            showAlert('Error deleting member', 'error', 'groupsAlert');
+                        }
+                    } catch (error) {
+                        showAlert('Error: ' + error.message, 'error', 'groupsAlert');
                     }
-                } catch (error) {
-                    showAlert('Error: ' + error.message, 'error', 'groupsAlert');
                 }
             }
-        }
 
-        async function loadGroups() {
-            try {
-                const response = await fetch(`${API_BASE}/admin/groups`);
-                const groups = await response.json() || [];
+            async function loadGroups() {
+                try {
+                    const response = await fetch(`${API_BASE}/admin/groups`);
+                    const groups = await response.json() || [];
 
-                const container = document.getElementById('groupsContainer');
+                    const container = document.getElementById('groupsContainer');
 
-                if (!groups || groups.length === 0) {
-                    container.innerHTML = `
+                    if (!groups || groups.length === 0) {
+                        container.innerHTML = `
                         <div class="empty-state">
                             <p>No groups yet. <a href="#" onclick="openCreateGroupModal(); return false;">Create one now!</a></p>
                         </div>
                     `;
-                    return;
-                }
+                        return;
+                    }
 
-                let html = '';
-                for (const group of groups) {
-                    const membersResponse = await fetch(`${API_BASE}/admin/groups/${group.group_id}/members`);
-                    const members = await membersResponse.json() || [];
+                    let html = '';
+                    for (const group of groups) {
+                        const membersResponse = await fetch(`${API_BASE}/admin/groups/${group.group_id}/members`);
+                        const members = await membersResponse.json() || [];
 
-                    const serves = [
-                        group.serves_saturday ? '📅 Sat' : '',
-                        group.serves_sunday ? '📅 Sun' : '',
-                        group.serves_holiday ? '🎉 Holidays' : ''
-                    ].filter(Boolean);
+                        const serves = [
+                            group.serves_saturday ? '📅 Samstag' : '',
+                            group.serves_sunday ? '📅 Sonntag' : '',
+                            group.serves_holiday ? '🎉 Feiertag' : ''
+                        ].filter(Boolean);
 
-                    html += `
+                        html += `
                         <div class="group-card">
                             <div class="group-header">
                                 <div class="group-name">${group.group_name}</div>
@@ -1192,8 +1198,7 @@
                                         <div class="member-row">
                                             <div class="member-info">
                                                 <div class="member-name">
-                                                    ${member.member_name}
-                                                    ${member.is_leader ? '<span class="badge leader">👑 Leader</span>' : ''}
+                                                    ${member.member_name} <span class="badge leader">👑 Verantwortlich <input type="checkbox" id="${member.member_id}" onclick="toggleLeader(this)" ${member.is_leader ? `checked` : ``}></span>
                                                 </div>
                                                 <div class="member-nonce">ID: ${member.member_id}<br>Nonce: ${member.nonce}</div>
                                             </div>
@@ -1204,15 +1209,6 @@
                                                 <button class="btn-copy secondary small" onclick="window.open('${window.location.origin}/member/${member.member_id}/${member.nonce}')">
                                                     🔗 Member Page
                                                 </button>
-                                                ${member.is_leader ? `
-                                                    <button class="small warning" onclick="removeLeaderStatus('${member.member_id}')">
-                                                        ⚠️ Remove Leader
-                                                    </button>
-                                                ` : `
-                                                    <button class="small success" onclick="makeLeader('${member.member_id}')">
-                                                        👑 Make Leader
-                                                    </button>
-                                                `}
                                                 <button class="small danger" onclick="deleteMember('${member.member_id}')">
                                                     🗑️ Delete
                                                 </button>
@@ -1227,20 +1223,20 @@
                             `}
                         </div>
                     `;
+                    }
+
+                    container.innerHTML = html;
+                } catch (error) {
+                    showAlert('Error loading groups: ' + error.message, 'error', 'groupsAlert');
                 }
-
-                container.innerHTML = html;
-            } catch (error) {
-                showAlert('Error loading groups: ' + error.message, 'error', 'groupsAlert');
             }
-        }
 
-        async function refreshStats() {
-            try {
-                const response = await fetch(`${API_BASE}/admin/dashboard`);
-                const stats = await response.json();
+            async function refreshStats() {
+                try {
+                    const response = await fetch(`${API_BASE}/admin/dashboard`);
+                    const stats = await response.json();
 
-                const statsHtml = `
+                    const statsHtml = `
                     <div class="stat-card">
                         <div class="stat-number">${stats.total_groups || 0}</div>
                         <div class="stat-label">Gruppen</div>
@@ -1254,56 +1250,56 @@
                         <div class="stat-label">Slots gesamt</div>
                     </div>
                 `;
-                document.getElementById('stats').innerHTML = statsHtml;
-            } catch (error) {
-                showAlert('Error loading stats: ' + error.message, 'error', 'dashboardAlert');
-            }
-        }
-
-        async function generateSchedule() {
-            if (confirm('Generate schedule for Q1 2024?')) {
-                try {
-                    const response = await fetch(`${API_BASE}/admin/schedule/Q1`, {
-                        method: 'POST'
-                    });
-
-                    if (response.ok) {
-                        showAlert('Schedule generated successfully!', 'success', 'dashboardAlert');
-                        refreshStats();
-                    } else {
-                        showAlert('Error generating schedule', 'error', 'dashboardAlert');
-                    }
+                    document.getElementById('stats').innerHTML = statsHtml;
                 } catch (error) {
-                    showAlert('Error: ' + error.message, 'error', 'dashboardAlert');
+                    showAlert('Error loading stats: ' + error.message, 'error', 'dashboardAlert');
                 }
             }
-        }
 
-        async function loadQuarterSchedule() {
-            const quarter = document.getElementById('quarterSelect').value;
-            if (!quarter) return;
+            async function generateSchedule() {
+                if (confirm('Generate schedule for Q1 2024?')) {
+                    try {
+                        const response = await fetch(`${API_BASE}/admin/schedule/Q1`, {
+                            method: 'POST'
+                        });
 
-            document.getElementById('scheduleContent').innerHTML = `
+                        if (response.ok) {
+                            showAlert('Schedule generated successfully!', 'success', 'dashboardAlert');
+                            refreshStats();
+                        } else {
+                            showAlert('Error generating schedule', 'error', 'dashboardAlert');
+                        }
+                    } catch (error) {
+                        showAlert('Error: ' + error.message, 'error', 'dashboardAlert');
+                    }
+                }
+            }
+
+            async function loadQuarterSchedule() {
+                const quarter = document.getElementById('quarterSelect').value;
+                if (!quarter) return;
+
+                document.getElementById('scheduleContent').innerHTML = `
                 <div class="alert info">
                     Schedule loading feature coming soon. Use the API endpoints to load and edit schedules.
                 </div>
             `;
-        }
+            }
 
-        function showAlert(message, type, elementId = 'dashboardAlert') {
-            const alertDiv = document.getElementById(elementId);
-            alertDiv.className = `alert ${type}`;
-            alertDiv.textContent = message;
-            alertDiv.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            setTimeout(() => {
-                alertDiv.innerHTML = '';
-            }, 5000);
-        }
+            function showAlert(message, type, elementId = 'dashboardAlert') {
+                const alertDiv = document.getElementById(elementId);
+                alertDiv.className = `alert ${type}`;
+                alertDiv.textContent = message;
+                alertDiv.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                setTimeout(() => {
+                    alertDiv.innerHTML = '';
+                }, 5000);
+            }
 
-        window.onload = () => {
-            refreshStats();
-        };
-    </script>
+            window.onload = () => {
+                refreshStats();
+            };
+        </script>
 </body>
 
 </html>
