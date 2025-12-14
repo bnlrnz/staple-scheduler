@@ -546,7 +546,7 @@
                         <label style="display: block; margin-bottom: 8px; font-weight: 500; font-size: 14px;">
                             Select Quarter:
                         </label>
-                        <select id="scheduleQuarter" onchange="loadScheduleDetails()" padding: 8px 12px; border: 1px
+                        <select id="scheduleQuarter" onchange="loadScheduleDetails()" style="padding: 8px 12px; border: 1px
                             solid #ddd; border-radius: 4px;">
                             <option value="Q1">Q1 (Jan-Mar)</option>
                             <option value="Q2">Q2 (Apr-Jun)</option>
@@ -594,17 +594,16 @@
 
             <!-- Schedule Table -->
             <div id="scheduleTableContainer" style="display: none;">
-                <h3>Schedule for <span id="scheduleQuarterLabel"></span></h3>
-                <div style="overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+                <h3>Stalldienstplan für <span id="scheduleQuarterLabel"></span></h3>
+                <div style="overflow-x: auto; padding-top: 8px;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 14px; table-layout: auto;">
                         <thead style="background: #f5f5f5;">
                             <tr>
-                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Date</th>
-                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Time</th>
-                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Holiday</th>
-                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Assigned
-                                    Group</th>
-                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Members</th>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Tag</th>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Feiertag</th>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Slot</th>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Gruppe</th>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Mitglieder</th>
                                 <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Status</th>
                             </tr>
                         </thead>
@@ -644,8 +643,6 @@
                                     Group</th>
                                 <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Members</th>
                                 <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Status</th>
-                                <th style="padding: 12px; text-align: center; border-bottom: 2px solid #ddd;">Action
-                                </th>
                             </tr>
                         </thead>
                         <tbody id="scheduleTableBody">
@@ -763,13 +760,10 @@
                     slotsByDate[dateStr].forEach(slot => {
                         // Format date as "4. Jan. Samstag"
                         const dateObj = new Date(slot.service_date);
-                        const day = dateObj.getDate();
-                        const monthNames = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
-                        const month = monthNames[dateObj.getMonth()];
-                        const formattedDate = day + '. ' + month + '. ' + slot.day_name;
+                        const formattedDate = dateObj.toLocaleDateString("de-DE", {weekday: 'long', day: 'numeric', month: 'long'});
 
                         const timeEmoji = slot.slot_type === 'morning' ? '🌅' : '🌙';
-                        const timeLabel = slot.slot_type === 'morning' ? 'Morning' : 'Evening';
+                        const timeLabel = slot.slot_type === 'morning' ? 'Morgens' : 'Abends';
 
                         // Show holiday name if special
                         let holidayDisplay = '';
@@ -778,7 +772,7 @@
                         }
 
                         // Members list
-                        let membersList = 'none assigned';
+                        let membersList = 'nicht zugewiesen';
                         if (slot.assigned_members && slot.assigned_members.length > 0) {
                             membersList = slot.assigned_members.join(', ');
                         }
@@ -799,21 +793,24 @@
                         const row = document.createElement('tr');
                         row.style.borderBottom = '1px solid #eee';
                         row.innerHTML = `
-                            <td style="padding: 12px;">${formattedDate}</td>
-                            <td style="padding: 12px;">${timeEmoji} ${timeLabel}</td>
-                            <td style="padding: 12px;">${holidayDisplay}</td>
-                            <td style="padding: 12px;">
+                            <td style="padding: 8px;">${formattedDate}</td>
+                            <td style="padding: 8px;">${holidayDisplay}</td>
+                            <td style="padding: 8px;">${timeEmoji} ${timeLabel}</td>
+                            <td style="padding: 8px;">
                                 <select onchange="assignSlotGroup('${slot.slot_id}', this.value)" 
                                         style="padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; cursor: pointer;">
                                     <option value="">-- Unassigned --</option>
                                     ${groupOptions}
                                 </select>
                             </td>
-                            <td style="padding: 12px; font-size: 13px;">${membersList}</td>
-                            <td style="padding: 12px;">${statusDisplay}</td>
+                            <td style="padding: 8px; font-size: 13px;">${membersList}</td>
+                            <td style="padding: 8px;">${statusDisplay}</td>
                         `;
                         tbody.appendChild(row);
                     });
+                    const row = document.createElement('tr');
+                    row.style.borderBottom = '5px solid #eee';
+                    tbody.appendChild(row);
                 });
             }
 
