@@ -56,6 +56,12 @@ func (a *App) GenerateServiceDays(year int) error {
 		// Create morning and evening slots
 		slotTypes := []string{"morning", "evening"}
 		for _, slotType := range slotTypes {
+
+			// no saturday mornings!
+			if dayOfWeek == time.Saturday && slotType == "morning" {
+				continue
+			}
+
 			slotID := fmt.Sprintf("%s-%s", serviceDayID, slotType)
 			slotName := fmt.Sprintf("%s %s %s", dayName, slotType, dateStr)
 
