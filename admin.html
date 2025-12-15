@@ -391,7 +391,75 @@
 
         .badge.leader.disabled {
             opacity: 0.5;
-            color: #777777;
+            background: #777777;
+            color: #000;
+        }
+
+        /* Custom checkbox styling */
+        .badge-checkbox {
+            appearance: none;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+
+            /* Size and spacing */
+            width: 16px;
+            height: 16px;
+            margin-left: 8px;
+            padding: 0;
+
+            /* Default badge style (light blue) */
+            background: #d1ecf1;
+            border: 2px solid #0c5460;
+            border-radius: 4px;
+            cursor: pointer;
+
+            /* Smooth transitions */
+            transition: all 200ms ease-in-out;
+            flex-shrink: 0;
+
+            /* Center the checkmark */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Checked state - leader (green) */
+        .badge-checkbox:checked {
+            background: #d4edda;
+            border-color: #155724;
+        }
+
+        /* Checkmark styling */
+        .badge-checkbox:checked::after {
+            content: '✓';
+            color: #155724;
+            font-weight: bold;
+            font-size: 12px;
+            line-height: 1;
+        }
+
+        /* Hover state */
+        .badge-checkbox:hover:not(:disabled) {
+            box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.1);
+            transform: scale(1.05);
+        }
+
+        /* Disabled state */
+        .badge-checkbox:disabled {
+            opacity: 0.5;
+            background: #777777;
+            border-color: #555555;
+            cursor: not-allowed;
+        }
+
+        .badge-checkbox:disabled::after {
+            color: #000;
+        }
+
+        /* Focus state for accessibility */
+        .badge-checkbox:focus-visible {
+            outline: 2px solid #0c5460;
+            outline-offset: 2px;
         }
 
         .group-members {
@@ -885,35 +953,36 @@
             <div class="modal-content">
                 <div class="modal-header">
                     <span class="close-btn" onclick="closeModal('createGroupModal')">&times;</span>
-                    <h2>Create New Group</h2>
+                    <h2>Neue Gruppe erstellen</h2>
                 </div>
                 <form onsubmit="createGroup(event)">
                     <div class="form-group">
-                        <label>Group Name:</label>
+                        <label>Gruppenname:</label>
                         <input type="text" id="groupName" required>
                     </div>
 
                     <div class="form-group">
-                        <label>Services:</label>
+                        <label>Dienste:</label>
                         <div class="checkbox-group">
                             <div class="checkbox-item">
                                 <input type="checkbox" id="servesSaturday" checked>
-                                <label for="servesSaturday">Saturday</label>
+                                <label for="servesSaturday">Samstag</label>
                             </div>
                             <div class="checkbox-item">
                                 <input type="checkbox" id="servesSunday" checked>
-                                <label for="servesSunday">Sunday</label>
+                                <label for="servesSunday">Sonntag</label>
                             </div>
                             <div class="checkbox-item">
                                 <input type="checkbox" id="servesHoliday">
-                                <label for="servesHoliday">Holidays</label>
+                                <label for="servesHoliday">Feiertag</label>
                             </div>
                         </div>
                     </div>
 
                     <div style="display: flex; gap: 10px;">
-                        <button type="submit">Create Group</button>
-                        <button type="button" class="secondary" onclick="closeModal('createGroupModal')">Cancel</button>
+                        <button type="submit">Gruppe erstellen</button>
+                        <button type="button" class="secondary"
+                            onclick="closeModal('createGroupModal')">Abbrechen</button>
                     </div>
                 </form>
             </div>
@@ -938,9 +1007,6 @@
                         <div class="checkbox-item">
                             <input type="checkbox" id="isLeader">
                             <label for="isLeader">👑 Gruppenverantwortlich</label>
-                        </div>
-                        <div class="leader-info">
-                            ⚠️ Nur ein gruppenverantwortlicher pro Gruppe
                         </div>
                     </div>
 
@@ -1097,7 +1163,7 @@
             }
 
             async function toggleLeader(element) {
-                console.log(element)
+                console.log(element.parentNode)
                 memberId = element.id
                 if (element.checked === true) {
                     try {
@@ -1108,7 +1174,7 @@
                         });
 
                         if (response.ok) {
-                            element.parentNode.class = "badge leader";
+                            element.parentNode.classList.remove("disabled");
                         } else {
                             const data = await response.json();
                             showAlert('Error: ' + data.error, 'error', 'groupsAlert');
@@ -1123,7 +1189,7 @@
                         });
 
                         if (response.ok) {
-                            element.parentNode.class = "badge leader disabled";
+                            element.parentNode.classList.add("disabled");
                         } else {
                             showAlert('Error removing leader status', 'error', 'groupsAlert');
                         }
@@ -1198,19 +1264,19 @@
                                         <div class="member-row">
                                             <div class="member-info">
                                                 <div class="member-name">
-                                                    ${member.member_name} <span class="badge leader">👑 Verantwortlich <input type="checkbox" id="${member.member_id}" onclick="toggleLeader(this)" ${member.is_leader ? `checked` : ``}></span>
+                                                    ${member.member_name} <span class="badge leader ${member.is_leader ? `` : `disabled`}">👑 Verantwortlich <input class="badge-checkbox" type="checkbox" id="${member.member_id}" onclick="toggleLeader(this)" ${member.is_leader ? `checked` : ``}></span>
                                                 </div>
                                                 <div class="member-nonce">ID: ${member.member_id}<br>Nonce: ${member.nonce}</div>
                                             </div>
                                             <div class="member-actions">
                                                 <button class="btn-copy secondary small" onclick="copyToClipboard('${window.location.origin}/member/${member.member_id}/${member.nonce}')">
-                                                    📋 Copy URL
+                                                    📋 URL kopieren
                                                 </button>
                                                 <button class="btn-copy secondary small" onclick="window.open('${window.location.origin}/member/${member.member_id}/${member.nonce}')">
-                                                    🔗 Member Page
+                                                    🔗 Mitgliederseite
                                                 </button>
                                                 <button class="small danger" onclick="deleteMember('${member.member_id}')">
-                                                    🗑️ Delete
+                                                    🗑️ Löschen
                                                 </button>
                                             </div>
                                         </div>

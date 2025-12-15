@@ -235,23 +235,23 @@ func (a *App) AddMember(c *gin.Context) {
 	}
 
 	// If setting as leader, check if group already has a leader
-	if req.IsLeader {
-		var existingLeader string
-		err := a.db.QueryRow(
-			"SELECT member_id FROM members WHERE group_id = ? AND is_leader = 1 LIMIT 1",
-			req.GroupID,
-		).Scan(&existingLeader)
+	// if req.IsLeader {
+	// 	var existingLeader string
+	// 	err := a.db.QueryRow(
+	// 		"SELECT member_id FROM members WHERE group_id = ? AND is_leader = 1 LIMIT 1",
+	// 		req.GroupID,
+	// 	).Scan(&existingLeader)
 
-		if err == nil {
-			// Leader already exists
-			c.JSON(http.StatusConflict, gin.H{"error": "Group already has a leader. Remove the current leader first."})
-			return
-		} else if err != sql.ErrNoRows {
-			// Other database error
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Database error"})
-			return
-		}
-	}
+	// 	if err == nil {
+	// 		// Leader already exists
+	// 		c.JSON(http.StatusConflict, gin.H{"error": "Group already has a leader. Remove the current leader first."})
+	// 		return
+	// 	} else if err != sql.ErrNoRows {
+	// 		// Other database error
+	// 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Database error"})
+	// 		return
+	// 	}
+	// }
 
 	// No leader exists, proceed
 	memberID := uuid.New().String()
@@ -301,17 +301,17 @@ func (a *App) UpdateMember(c *gin.Context) {
 	}
 
 	// If setting as leader, remove leader status from others in group
-	if req.IsLeader {
-		_, err := a.db.Exec(
-			"UPDATE members SET is_leader = 0 WHERE group_id = ? AND member_id != ?",
-			groupID, memberID,
-		)
+	// if req.IsLeader {
+	// 	_, err := a.db.Exec(
+	// 		"UPDATE members SET is_leader = 0 WHERE group_id = ? AND member_id != ?",
+	// 		groupID, memberID,
+	// 	)
 
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update"})
-			return
-		}
-	}
+	// 	if err != nil {
+	// 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update"})
+	// 		return
+	// 	}
+	// }
 
 	// Update this member
 	_, err = a.db.Exec(
