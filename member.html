@@ -163,6 +163,7 @@
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 10px;
+            direction: rtl;
         }
 
         .slot {
@@ -621,8 +622,8 @@
                     </div>
 
                     <div class="slots-container">
-                        ${slots.morning ? renderSlot(slots.morning, '🌅', 'Morgens', isDeadlinePassed) : ''}
                         ${slots.evening ? renderSlot(slots.evening, '🌆', 'Abends', isDeadlinePassed) : ''}
+                        ${slots.morning ? renderSlot(slots.morning, '🌅', 'Morgens', isDeadlinePassed) : ''}
                     </div>
                 </div>
             `;
