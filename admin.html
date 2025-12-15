@@ -527,6 +527,10 @@
             margin-top: 10px;
         }
 
+        .slot_row:has(option.unassigned) {
+            background: #ffc107;
+        }
+
         @media (max-width: 768px) {
             .stats {
                 grid-template-columns: 1fr;
@@ -662,7 +666,7 @@
             <!-- Problems Alert -->
             <div id="problemsAlert"
                 style="display: none; background: #fff3cd; border: 1px solid #ffc107; padding: 15px; border-radius: 4px; margin-bottom: 16px; color: #856404;">
-                <strong>⚠️ Problem gefunden:</strong>
+                <strong>⚠️ Problem(e) gefunden:</strong>
                 <ul id="problemsList" style="margin: 10px 0 0 20px;"></ul>
             </div>
 
@@ -678,9 +682,7 @@
                                 </th>
                                 <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Slot</th>
                                 <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Gruppe</th>
-                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Mitglieder
-                                </th>
-                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Status</th>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Mitglieder</th>
                             </tr>
                         </thead>
                         <tbody id="scheduleTableBody">
@@ -701,8 +703,6 @@
                         return;
                     }
 
-                    console.log(`Running scheduler for ${quarter} ${year}`);
-
                     fetch('/admin/schedule/run', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
@@ -718,13 +718,13 @@
                                     displayScheduleStats(data.stats);
                                 }
 
+                                // Load schedule details
+                                loadScheduleDetails();
+
                                 // Show problems if any
                                 if (data.problems && data.problems.length > 0) {
                                     displayProblems(data.problems);
                                 }
-
-                                // Load schedule details
-                                loadScheduleDetails();
                             } else {
                                 alert(`Error: ${data.error || 'Unknown error'}`);
                             }
@@ -740,12 +740,10 @@
                         .then(r => r.json())
                         .then(slots => {
                             if (!slots || slots.length === 0) {
-                                //alert('No schedule found for this quarter');
                                 displayProblems(['No schedule found for this quarter']);
                                 const tbody = document.getElementById('scheduleTableContainer').style.display = 'none';
                                 return;
                             }
-                            displayProblems()
                             renderScheduleTable(slots, quarter, year);
                         })
                         .catch(err => alert(`Failed to load schedule: ${err.message}`));
@@ -814,20 +812,13 @@
                                 membersList = slot.assigned_members.join(', ');
                             }
 
-                            // Status
-                            let statusDisplay = '';
-                            if (slot.problems && slot.problems.length > 0) {
-                                statusDisplay = '<span style="color: #dc3545; font-size: 12px;">' + slot.problems[0] + '</span>';
-                            } else if (slot.assigned_group) {
-                                statusDisplay = '<span style="color: #28a745; font-size: 12px;">✅ OK</span>';
-                            }
-
                             // Create group dropdown
                             const groupOptions = groups.map(g =>
-                                `<option value="${g.group_id}" ${slot.assigned_group_id === g.group_id ? 'selected' : ''}>${g.group_name}</option>`
+                                `<option value="${g.group_id}" ${slot.assigned_group_id === g.group_id ? 'selected' : 'class="unassigned"'}>${g.group_name}</option>`
                             ).join('');
 
                             const row = document.createElement('tr');
+                            row.classList.add("slot_row");
                             row.style.borderBottom = '1px solid #eee';
                             row.innerHTML = `
                             <td style="padding: 8px;">${formattedDate}</td>
@@ -841,7 +832,6 @@
                                 </select>
                             </td>
                             <td style="padding: 8px; font-size: 13px;">${membersList}</td>
-                            <td style="padding: 8px;">${statusDisplay}</td>
                         `;
                             tbody.appendChild(row);
                         });
@@ -883,8 +873,6 @@
                 }
 
                 function displayScheduleStats(stats) {
-                    console.log("displayScheduleStats")
-
                     document.getElementById('scheduleStats').style.display = 'block';
                     document.getElementById('statsQuarterLabel').textContent = `${stats.quarter} ${stats.year}`;
 
@@ -1047,8 +1035,6 @@
             });
 
             function switchTab(tabName) {
-                console.log('Switching to tab:', tabName);
-
                 document.querySelectorAll('.tab-content').forEach(tab => {
                     tab.classList.remove('active');
                 });
@@ -1057,7 +1043,6 @@
                     btn.classList.remove('active');
                 });
 
-                console.log("Tyring to get element: " + tabName)
                 document.getElementById(tabName).classList.add('active');
                 document.querySelector(`[data-tab="${tabName}"]`).classList.add('active');
 
@@ -1163,7 +1148,6 @@
             }
 
             async function toggleLeader(element) {
-                console.log(element.parentNode)
                 memberId = element.id
                 if (element.checked === true) {
                     try {

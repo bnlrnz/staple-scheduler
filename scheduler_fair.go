@@ -65,7 +65,8 @@ func (a *App) GetScheduleDetails(c *gin.Context) {
 	var slots []map[string]interface{}
 
 	for rows.Next() {
-		var slotID, slotType, serviceDate, dayName, groupID, groupName string
+		var slotID, slotType, serviceDate, dayName, groupName string
+		var groupID sql.NullString
 		var isSpecial bool
 		var specialName sql.NullString
 
@@ -75,10 +76,10 @@ func (a *App) GetScheduleDetails(c *gin.Context) {
 
 		// Get members for this group
 		var members []string
-		if groupID != "" {
+		if groupID.Valid && groupID.String != "" {
 			memRows, _ := a.db.Query(
 				`SELECT member_name FROM members WHERE group_id = ?`,
-				groupID,
+				groupID.String,
 			)
 			defer memRows.Close()
 
@@ -104,7 +105,7 @@ func (a *App) GetScheduleDetails(c *gin.Context) {
 			"is_special":        isSpecial,
 			"special_name":      specialNameStr,
 			"assigned_group":    groupName,
-			"assigned_group_id": groupID,
+			"assigned_group_id": groupID.String,
 			"assigned_members":  members,
 		}
 
@@ -367,6 +368,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		parsedDate, _ := time.Parse("2006-01-02", serviceDate)
 
 		isSpecial := slot["is_special"].(bool)
+		slotType := slot["slot_type"].(string) // morning or evening
 		dayName := slot["day_name"].(string)
 
 		// Reset CurrentDateUse when we move to a new date
@@ -417,12 +419,29 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 				continue
 			}
 
-			eligibleGroups = append(eligibleGroups, g)
-		}
+			var leaders int
+			a.db.QueryRow(
+				`SELECT COUNT(*) FROM members m
+				 WHERE m.group_id = ? AND m.is_leader`,
+				g.ID, slotID,
+			).Scan(&leaders)
 
-		if len(eligibleGroups) == 0 {
-			problems = append(problems, fmt.Sprintf("No eligible groups for %s %s", serviceDate, dayName))
-			continue
+			var availableLeaders int
+			a.db.QueryRow(
+				`SELECT COUNT(*) FROM members m
+				 WHERE m.group_id = ? AND m.is_leader AND m.member_id NOT IN (
+				   SELECT DISTINCT ma.member_id FROM member_availability ma
+				   WHERE ma.slot_id = ? AND ma.availability_status = 'unavailable'
+				 )`,
+				g.ID, slotID,
+			).Scan(&availableLeaders)
+
+			if leaders != availableLeaders {
+				problems = append(problems, fmt.Sprintf("Group %s has not all leaders available for %s - %s (%d/%d leaders)", g.Name, serviceDate, slotType, availableLeaders, leaders))
+				continue
+			}
+
+			eligibleGroups = append(eligibleGroups, g)
 		}
 
 		// Sort by fairness: least services, then least holidays, then longest since service
@@ -461,6 +480,13 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			// Both have served or both haven't - compare slots (higher is better = longer gap)
 			return eligibleGroups[i].LastSlot < eligibleGroups[j].LastSlot
 		})
+
+		if len(eligibleGroups) == 0 {
+			problems = append(problems, fmt.Sprintf("No eligible groups for %s %s", serviceDate, dayName))
+			// TODO: this is kinda hacky, we should have some way of representing a unsassigned slot
+			a.db.Exec("UPDATE service_slots SET assigned_group_id = NULL WHERE slot_id = ?", slotID)
+			continue
+		}
 
 		// Assign to least-loaded group
 		assignedGroup := eligibleGroups[0]

@@ -48,11 +48,11 @@ type ServiceDay struct {
 }
 
 type ServiceSlot struct {
-	SlotID          string `json:"slot_id"`
-	ServiceDayID    string `json:"service_day_id"`
-	SlotType        string `json:"slot_type"`
-	SlotName        string `json:"slot_name"`
-	AssignedGroupID string `json:"assigned_group_id,omitempty"`
+	SlotID          string         `json:"slot_id"`
+	ServiceDayID    string         `json:"service_day_id"`
+	SlotType        string         `json:"slot_type"`
+	SlotName        string         `json:"slot_name"`
+	AssignedGroupID sql.NullString `json:"assigned_group_id,omitempty"`
 }
 
 type MemberAvailability struct {
