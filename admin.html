@@ -539,7 +539,7 @@
 
         .tooltiptext {
             visibility: hidden;
-            width: 260px;
+            width: fit-content;
             top: 100%;
             left: 50%;
             margin-top: 8px;
@@ -851,7 +851,7 @@
                             row.classList.add("slot_row");
                             row.style.borderBottom = '1px solid #eee';
                             row.innerHTML = `
-                            <td style="padding: 8px;">${slot.problems ? '<div class="tooltip">⚠️<span class="tooltiptext">'+slot.problems.replace(";", "<br>")+'</span></div>' : ''}${formattedDate}</td>
+                            <td style="padding: 8px;">${slot.problems ? '<div class="tooltip">⚠️ <span class="tooltiptext">'+slot.problems.replace(";", "<br>")+'</span></div>' : ''}${formattedDate}</td>
                             <td style="padding: 8px;">${holidayDisplay}</td>
                             <td style="padding: 8px;">${timeEmoji} ${timeLabel}</td>
                             <td style="padding: 8px;">

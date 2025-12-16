@@ -371,11 +371,11 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		slotID := slot["slot_id"].(string)
 
 		serviceDate := slot["service_date"].(string)
+		serviceDateShort := serviceDate[0:10]
 		parsedDate, _ := time.Parse("2006-01-02", serviceDate)
 
 		isSpecial := slot["is_special"].(bool)
 		slotType := slot["slot_type"].(string) // morning or evening
-		dayName := slot["day_name"].(string)
 
 		// Reset CurrentDateUse when we move to a new date
 		if serviceDate != lastAssignedDate {
@@ -421,7 +421,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			).Scan(&availableMembers)
 
 			if availableMembers == 0 {
-				problems = append(problems, fmt.Sprintf("Group %s has no available members for %s", g.Name, serviceDate))
+				problems = append(problems, fmt.Sprintf("%s %s: Group %s has no available members", serviceDateShort, slotType, g.Name))
 				continue
 			}
 
@@ -443,7 +443,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			).Scan(&availableLeaders)
 
 			if leaders != availableLeaders {
-				problems = append(problems, fmt.Sprintf("Group %s has not all leaders available for %s - %s (%d/%d leaders)", g.Name, serviceDate, slotType, availableLeaders, leaders))
+				problems = append(problems, fmt.Sprintf("%s %s: Group %s has not all leaders available (%d/%d leaders)", serviceDateShort, slotType, g.Name, availableLeaders, leaders))
 				continue
 			}
 
@@ -488,7 +488,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		})
 
 		if len(eligibleGroups) == 0 {
-			problems = append(problems, fmt.Sprintf("No eligible groups for %s %s", serviceDate, dayName))
+			problems = append(problems, fmt.Sprintf("%s %s: No eligible groups", serviceDateShort, slotType))
 			// TODO: this is kinda hacky, we should have some way of representing a unsassigned slot
 			a.db.Exec("UPDATE service_slots SET assigned_group_id = NULL, problems = ? WHERE slot_id = ?", strings.Join(problems, ";"), slotID)
 			continue
