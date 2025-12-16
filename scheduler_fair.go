@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -47,7 +48,7 @@ func (a *App) GetScheduleDetails(c *gin.Context) {
 	year := c.Param("year")
 
 	rows, err := a.db.Query(
-		`SELECT ss.slot_id, ss.slot_type, sd.service_date, sd.day_name, sd.is_special, sd.special_name, ss.assigned_group_id, COALESCE(g.group_name, 'unassigned') as group_name 
+		`SELECT ss.slot_id, ss.slot_type, ss.problems, sd.service_date, sd.day_name, sd.is_special, sd.special_name, ss.assigned_group_id, COALESCE(g.group_name, 'unassigned') as group_name 
 		 FROM service_slots ss 
 		 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
 		 LEFT JOIN groups g ON ss.assigned_group_id = g.group_id 
@@ -66,11 +67,10 @@ func (a *App) GetScheduleDetails(c *gin.Context) {
 
 	for rows.Next() {
 		var slotID, slotType, serviceDate, dayName, groupName string
-		var groupID sql.NullString
+		var groupID, problems, specialName sql.NullString
 		var isSpecial bool
-		var specialName sql.NullString
 
-		if err := rows.Scan(&slotID, &slotType, &serviceDate, &dayName, &isSpecial, &specialName, &groupID, &groupName); err != nil {
+		if err := rows.Scan(&slotID, &slotType, &problems, &serviceDate, &dayName, &isSpecial, &specialName, &groupID, &groupName); err != nil {
 			continue
 		}
 
@@ -97,9 +97,15 @@ func (a *App) GetScheduleDetails(c *gin.Context) {
 			specialNameStr = specialName.String
 		}
 
+		problemsStr := ""
+		if problems.Valid {
+			problemsStr = problems.String
+		}
+
 		slot := map[string]interface{}{
 			"slot_id":           slotID,
 			"slot_type":         slotType,
+			"problems":          problemsStr,
 			"service_date":      serviceDate,
 			"day_name":          dayName,
 			"is_special":        isSpecial,
@@ -484,7 +490,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		if len(eligibleGroups) == 0 {
 			problems = append(problems, fmt.Sprintf("No eligible groups for %s %s", serviceDate, dayName))
 			// TODO: this is kinda hacky, we should have some way of representing a unsassigned slot
-			a.db.Exec("UPDATE service_slots SET assigned_group_id = NULL WHERE slot_id = ?", slotID)
+			a.db.Exec("UPDATE service_slots SET assigned_group_id = NULL, problems = ? WHERE slot_id = ?", strings.Join(problems, ";"), slotID)
 			continue
 		}
 

@@ -114,6 +114,7 @@ func (a *App) InitDB(dbPath string) error {
 	CREATE TABLE IF NOT EXISTS service_slots (
 		slot_id TEXT PRIMARY KEY,
 		service_day_id TEXT NOT NULL,
+		problems TEXT,
 		slot_type TEXT NOT NULL,
 		slot_name TEXT NOT NULL,
 		assigned_group_id TEXT,

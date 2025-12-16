@@ -528,7 +528,36 @@
         }
 
         .slot_row:has(option.unassigned) {
-            background: #ffc107;
+            background: #ffe69d;
+        }
+
+        .tooltip {
+            position: relative;
+            display: inline-block;
+            border-bottom: 1px dotted black;
+        }
+
+        .tooltiptext {
+            visibility: hidden;
+            width: 260px;
+            top: 100%;
+            left: 50%;
+            margin-top: 8px;
+            margin-left: 8px;
+            background-color: #ffdb6f;
+            color: #000;
+            text-align: left;
+            padding: 8px;
+            border: 2px;
+            border-color: #333;
+            border-radius: 6px;
+            position: absolute;
+            z-index: 1;
+            box-shadow: 2px 2px #333;
+        }
+
+        .tooltip:hover .tooltiptext {
+            visibility: visible;
         }
 
         @media (max-width: 768px) {
@@ -682,7 +711,8 @@
                                 </th>
                                 <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Slot</th>
                                 <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Gruppe</th>
-                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Mitglieder</th>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Mitglieder
+                                </th>
                             </tr>
                         </thead>
                         <tbody id="scheduleTableBody">
@@ -821,7 +851,7 @@
                             row.classList.add("slot_row");
                             row.style.borderBottom = '1px solid #eee';
                             row.innerHTML = `
-                            <td style="padding: 8px;">${formattedDate}</td>
+                            <td style="padding: 8px;">${slot.problems ? '<div class="tooltip">⚠️<span class="tooltiptext">'+slot.problems.replace(";", "<br>")+'</span></div>' : ''}${formattedDate}</td>
                             <td style="padding: 8px;">${holidayDisplay}</td>
                             <td style="padding: 8px;">${timeEmoji} ${timeLabel}</td>
                             <td style="padding: 8px;">
