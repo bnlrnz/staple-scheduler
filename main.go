@@ -114,6 +114,7 @@ func (a *App) InitDB(dbPath string) error {
 	CREATE TABLE IF NOT EXISTS service_slots (
 		slot_id TEXT PRIMARY KEY,
 		service_day_id TEXT NOT NULL,
+		skip_slot INTEGER DEFAULT 0,
 		problems TEXT,
 		slot_type TEXT NOT NULL,
 		slot_name TEXT NOT NULL,
@@ -639,6 +640,7 @@ func main() {
 		admin.GET("/schedule/:quarter/:year/details", app.GetScheduleDetails)    // View schedule
 		admin.GET("/schedule/:quarter/:year/stats", app.GetScheduleStatsHandler) // Get stats
 		admin.PUT("/schedule/assign/:slot_id", app.ManuallyAssignSlot)           // Manual reassignment
+		admin.POST("/schedule/assign/skip/:slot_id", app.ManuallySkipSlot)       // Manual skip
 	}
 
 	// Member routes

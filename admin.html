@@ -531,6 +531,7 @@
         .slot_row {
             background: #fffaec;
         }
+
         .slot_row:has(option.assigned) {
             background: #ffffff;
         }
@@ -717,6 +718,7 @@
                                 <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Gruppe</th>
                                 <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Mitglieder
                                 </th>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Skip</th>
                             </tr>
                         </thead>
                         <tbody id="scheduleTableBody">
@@ -846,6 +848,7 @@
                                 membersList = slot.assigned_members.join(', ');
                             }
 
+                            console.log(slot)
                             // Create group dropdown
                             const groupOptions = groups.map(g =>
                                 `<option value="${g.group_id}" ${slot.assigned_group_id === g.group_id ? 'selected class="assigned"' : 'class="unassigned"'}>${g.group_name}</option>`
@@ -855,7 +858,7 @@
                             row.classList.add("slot_row");
                             row.style.borderBottom = '1px solid #eee';
                             row.innerHTML = `
-                            <td style="padding: 8px;">${slot.problems ? '<div class="tooltip">⚠️ <span class="tooltiptext">'+slot.problems.replace(";", "<br>")+'</span></div>' : ''}${formattedDate}</td>
+                            <td style="padding: 8px;">${slot.problems ? '<div class="tooltip">⚠️ <span class="tooltiptext">' + slot.problems.replace(";", "<br>") + '</span></div>' : ''}${formattedDate}</td>
                             <td style="padding: 8px;">${holidayDisplay}</td>
                             <td style="padding: 8px;">${timeEmoji} ${timeLabel}</td>
                             <td style="padding: 8px;">
@@ -866,6 +869,7 @@
                                 </select>
                             </td>
                             <td style="padding: 8px; font-size: 13px;">${membersList}</td>
+                            <td style="padding: 8px; font-size: 13px;"><input class="badge-checkbox" type="checkbox" id="${slot.slot_id}" onclick="toggleSkip(this)" ${slot.skip_slot ? `checked` : ``}></td>
                         `;
                             tbody.appendChild(row);
                         });
@@ -1174,6 +1178,26 @@
                         loadGroups();
                         refreshStats();
                     } else {
+                        showAlert('Error: ' + data.error, 'error', 'groupsAlert');
+                    }
+                } catch (error) {
+                    showAlert('Error: ' + error.message, 'error', 'groupsAlert');
+                }
+            }
+
+            async function toggleSkip(element) {
+                slotId = element.id
+                try {
+                    const response = await fetch(`${API_BASE}/admin/schedule/assign/skip/${slotId}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ 'slot_id': slotId, 'skip': element.checked })
+                    });
+
+                    if (response.ok) {
+                        element.parentNode.classList.remove("disabled");
+                    } else {
+                        const data = await response.json();
                         showAlert('Error: ' + data.error, 'error', 'groupsAlert');
                     }
                 } catch (error) {

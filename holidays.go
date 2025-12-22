@@ -10,8 +10,8 @@ import (
 
 // HolidayAPIResponse from api-feiertage.de
 type HolidayAPIResponse struct {
-	Status     string `json:"status"`
-	Feiertage  []Holiday `json:"feiertage"`
+	Status    string    `json:"status"`
+	Feiertage []Holiday `json:"feiertage"`
 }
 
 type Holiday struct {
@@ -26,7 +26,7 @@ func FetchSaxonyHolidays(years []int) (map[string]string, error) {
 
 	for _, year := range years {
 		url := fmt.Sprintf("https://get.api-feiertage.de/?years=%d&states=sn", year)
-		
+
 		resp, err := http.Get(url)
 		if err != nil {
 			return nil, fmt.Errorf("failed to fetch holidays for year %d: %v", year, err)
@@ -54,6 +54,9 @@ func FetchSaxonyHolidays(years []int) (map[string]string, error) {
 				holidays[holiday.Date] = holiday.Name
 			}
 		}
+
+		holidays[fmt.Sprintf("%d-12-24", year)] = "Heilig Abend"
+		holidays[fmt.Sprintf("%d-12-31", year)] = "Silvester"
 	}
 
 	return holidays, nil
@@ -63,7 +66,7 @@ func FetchSaxonyHolidays(years []int) (map[string]string, error) {
 func (a *App) InitializeHolidays() error {
 	currentYear := time.Now().Year()
 	years := []int{currentYear, currentYear + 1}
-	
+
 	holidays, err := FetchSaxonyHolidays(years)
 	if err != nil {
 		// Fall back to hardcoded holidays if API fails
@@ -71,7 +74,7 @@ func (a *App) InitializeHolidays() error {
 		a.holidays = fallbackSaxonyHolidays()
 		return nil
 	}
-	
+
 	a.holidays = holidays
 	fmt.Printf("Successfully loaded %d holidays from API\n", len(holidays))
 	return nil

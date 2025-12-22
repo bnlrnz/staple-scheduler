@@ -48,7 +48,7 @@ func (a *App) GetScheduleDetails(c *gin.Context) {
 	year := c.Param("year")
 
 	rows, err := a.db.Query(
-		`SELECT ss.slot_id, ss.slot_type, ss.problems, sd.service_date, sd.day_name, sd.is_special, sd.special_name, ss.assigned_group_id, COALESCE(g.group_name, 'unassigned') as group_name 
+		`SELECT ss.slot_id, ss.slot_type, ss.skip_slot, ss.problems, sd.service_date, sd.day_name, sd.is_special, sd.special_name, ss.assigned_group_id, COALESCE(g.group_name, 'unassigned') as group_name 
 		 FROM service_slots ss 
 		 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
 		 LEFT JOIN groups g ON ss.assigned_group_id = g.group_id 
@@ -68,9 +68,9 @@ func (a *App) GetScheduleDetails(c *gin.Context) {
 	for rows.Next() {
 		var slotID, slotType, serviceDate, dayName, groupName string
 		var groupID, problems, specialName sql.NullString
-		var isSpecial bool
+		var isSpecial, skip_slot bool
 
-		if err := rows.Scan(&slotID, &slotType, &problems, &serviceDate, &dayName, &isSpecial, &specialName, &groupID, &groupName); err != nil {
+		if err := rows.Scan(&slotID, &slotType, &skip_slot, &problems, &serviceDate, &dayName, &isSpecial, &specialName, &groupID, &groupName); err != nil {
 			continue
 		}
 
@@ -105,6 +105,7 @@ func (a *App) GetScheduleDetails(c *gin.Context) {
 		slot := map[string]interface{}{
 			"slot_id":           slotID,
 			"slot_type":         slotType,
+			"skip_slot":         skip_slot,
 			"problems":          problemsStr,
 			"service_date":      serviceDate,
 			"day_name":          dayName,
@@ -152,7 +153,7 @@ func (a *App) getScheduleStatsInternal(quarter string, year string) (map[string]
 		`SELECT COUNT(ss.slot_id), COUNT(CASE WHEN ss.assigned_group_id IS NOT NULL THEN 1 END) 
 		 FROM service_slots ss 
 		 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
-		 WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ?`,
+		 WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? AND ss.skip_slot == FALSE`,
 		quarter, year,
 	).Scan(&totalSlots, &assignedSlots)
 
@@ -256,6 +257,43 @@ func (a *App) ManuallyAssignSlot(c *gin.Context) {
 	})
 }
 
+// ManuallyAssignSlot - Manually reassign a slot to a different group
+func (a *App) ManuallySkipSlot(c *gin.Context) {
+	slotID := c.Param("slot_id")
+
+	var req struct {
+		SkipSlot bool `json:"skip" binding:"required"`
+	}
+
+	if err := c.BindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
+		return
+	}
+
+	// Update the assignment
+	_, err := a.db.Exec(
+		"UPDATE service_slots SET skip_slot = ? WHERE slot_id = ?",
+		req.SkipSlot, slotID,
+	)
+
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	if req.SkipSlot {
+		c.JSON(http.StatusOK, gin.H{
+			"success": true,
+			"message": fmt.Sprintf("Slot %s will be skipped", slotID),
+		})
+	} else {
+		c.JSON(http.StatusOK, gin.H{
+			"success": true,
+			"message": fmt.Sprintf("Slot %s will NOT be skipped", slotID),
+		})
+	}
+}
+
 // ScheduleQuarterFair - Core fair scheduling algorithm
 func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	var problems []string
@@ -303,7 +341,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 
 	// Get all slots for this quarter - ORDER BY date, then morning (0) before evening (1)
 	rows, err := a.db.Query(
-		`SELECT ss.slot_id, ss.service_day_id, sd.service_date, sd.is_special, sd.day_name, ss.slot_type
+		`SELECT ss.slot_id, ss.skip_slot, ss.service_day_id, sd.service_date, sd.is_special, sd.day_name, ss.slot_type
 		 FROM service_slots ss 
 		 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
 		 WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? 
@@ -320,14 +358,15 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 
 	for rows.Next() {
 		var slotID, serviceDayID, serviceDate, dayName, slotType string
-		var isSpecial bool
+		var skipSlot, isSpecial bool
 
-		if err := rows.Scan(&slotID, &serviceDayID, &serviceDate, &isSpecial, &dayName, &slotType); err != nil {
+		if err := rows.Scan(&slotID, &skipSlot, &serviceDayID, &serviceDate, &isSpecial, &dayName, &slotType); err != nil {
 			continue
 		}
 
 		slots = append(slots, map[string]interface{}{
 			"slot_id":        slotID,
+			"skip_slot":      skipSlot,
 			"service_day_id": serviceDayID,
 			"service_date":   serviceDate,
 			"is_special":     isSpecial,
@@ -394,6 +433,12 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	// Assign slots using fair distribution
 	var lastAssignedDate string
 	for slot_count, slot := range slots {
+		skipSlot := slot["skip_slot"].(bool)
+
+		if skipSlot {
+			continue
+		}
+
 		slotID := slot["slot_id"].(string)
 
 		serviceDate := slot["service_date"].(string)
