@@ -275,6 +275,32 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		return nil, err
 	}
 
+	// Get all slots for the previous quarter
+	prev_quarter, prev_year := getQuarterBefore(quarter, year)
+	prev_slots_rows, err := a.db.Query(
+		`SELECT ss.slot_id, ss.assigned_group_id, sd.service_date
+		 FROM service_slots ss 
+		 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
+		 WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? 
+		 ORDER BY sd.service_date, CASE WHEN ss.slot_type = 'morning' THEN 0 ELSE 1 END`,
+		prev_quarter, fmt.Sprintf("%d", prev_year),
+	)
+
+	if err != nil {
+		return nil, err
+	}
+	defer prev_slots_rows.Close()
+
+	for prev_slots_rows.Next() {
+		var slotID, prev_assigned_group_id, service_date string
+		if err := prev_slots_rows.Scan(&slotID, &prev_assigned_group_id, &service_date); err != nil {
+			continue
+		}
+
+		// TODO: This!
+		fmt.Printf("%s: %s\n", service_date, prev_assigned_group_id)
+	}
+
 	// Get all slots for this quarter - ORDER BY date, then morning (0) before evening (1)
 	rows, err := a.db.Query(
 		`SELECT ss.slot_id, ss.service_day_id, sd.service_date, sd.is_special, sd.day_name, ss.slot_type
@@ -388,6 +414,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		// Find eligible groups
 		var eligibleGroups []*GroupInfo
 
+		// TODO: check last groups of former quarter for best starting order
 		for i := range groups {
 			g := &groups[i]
 
@@ -497,7 +524,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		// Assign to least-loaded group
 		assignedGroup := eligibleGroups[0]
 		_, err := a.db.Exec(
-			"UPDATE service_slots SET assigned_group_id = ? WHERE slot_id = ?",
+			"UPDATE service_slots SET assigned_group_id = ?, problems = NULL WHERE slot_id = ?", // also delete any problems
 			assignedGroup.ID, slotID,
 		)
 
@@ -514,4 +541,22 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	}
 
 	return problems, nil
+}
+
+func getQuarterBefore(currentQuarter string, year int) (string, int) {
+	prev_year := year
+
+	prev_quar_int, err := strconv.Atoi(strings.Split(currentQuarter, "Q")[1])
+
+	if err != nil {
+		panic("This was not the correct quarter format (e.g. Q1, Q2, Q3, Q4)")
+	}
+
+	prev_quar_int = (prev_quar_int+2)%4 + 1
+
+	if currentQuarter == "Q1" {
+		prev_year = year - 1
+	}
+
+	return fmt.Sprintf("Q%d", prev_quar_int), prev_year
 }

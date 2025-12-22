@@ -527,8 +527,12 @@
             margin-top: 10px;
         }
 
-        .slot_row:has(option.unassigned) {
-            background: #ffe69d;
+
+        .slot_row {
+            background: #fffaec;
+        }
+        .slot_row:has(option.assigned) {
+            background: #ffffff;
         }
 
         .tooltip {
@@ -844,7 +848,7 @@
 
                             // Create group dropdown
                             const groupOptions = groups.map(g =>
-                                `<option value="${g.group_id}" ${slot.assigned_group_id === g.group_id ? 'selected' : 'class="unassigned"'}>${g.group_name}</option>`
+                                `<option value="${g.group_id}" ${slot.assigned_group_id === g.group_id ? 'selected class="assigned"' : 'class="unassigned"'}>${g.group_name}</option>`
                             ).join('');
 
                             const row = document.createElement('tr');
