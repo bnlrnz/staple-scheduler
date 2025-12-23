@@ -259,10 +259,9 @@ func (a *App) ManuallyAssignSlot(c *gin.Context) {
 
 // ManuallyAssignSlot - Manually reassign a slot to a different group
 func (a *App) ManuallySkipSlot(c *gin.Context) {
-	slotID := c.Param("slot_id")
-
 	var req struct {
-		SkipSlot bool `json:"skip" binding:"required"`
+		SlotID   string `json:"slot_id" binding:"required"`
+		SkipSlot bool   `json:"skip" binding:"required"`
 	}
 
 	if err := c.BindJSON(&req); err != nil {
@@ -273,7 +272,7 @@ func (a *App) ManuallySkipSlot(c *gin.Context) {
 	// Update the assignment
 	_, err := a.db.Exec(
 		"UPDATE service_slots SET skip_slot = ? WHERE slot_id = ?",
-		req.SkipSlot, slotID,
+		req.SkipSlot, req.SlotID,
 	)
 
 	if err != nil {
@@ -284,12 +283,12 @@ func (a *App) ManuallySkipSlot(c *gin.Context) {
 	if req.SkipSlot {
 		c.JSON(http.StatusOK, gin.H{
 			"success": true,
-			"message": fmt.Sprintf("Slot %s will be skipped", slotID),
+			"message": fmt.Sprintf("Slot %s will be skipped", req.SlotID),
 		})
 	} else {
 		c.JSON(http.StatusOK, gin.H{
 			"success": true,
-			"message": fmt.Sprintf("Slot %s will NOT be skipped", slotID),
+			"message": fmt.Sprintf("Slot %s will NOT be skipped", req.SlotID),
 		})
 	}
 }

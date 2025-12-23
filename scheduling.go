@@ -94,29 +94,3 @@ func getQuarter(d time.Time) string {
 		return "Q4"
 	}
 }
-
-// Check Christmas/New Year constraint
-func (a *App) ValidateChristmasNewYearConstraint(groupID string) error {
-	// Check if group has both Christmas and New Year assignments
-	var count int
-
-	err := a.db.QueryRow(
-		`SELECT COUNT(DISTINCT sd.special_name) FROM service_slots ss 
-		 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
-		 WHERE ss.assigned_group_id = ? 
-		 AND sd.special_name IN ('Christmas Day', 'Boxing Day', 'New Years Eve')`,
-		groupID,
-	).Scan(&count)
-
-	if err != nil {
-		count = 1
-		return nil
-	}
-
-	// Group has both - this violates constraint
-	if count > 1 {
-		return fmt.Errorf("group %s serves both Christmas and New Year", groupID)
-	}
-
-	return nil
-}
