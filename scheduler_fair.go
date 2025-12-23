@@ -261,7 +261,7 @@ func (a *App) ManuallyAssignSlot(c *gin.Context) {
 func (a *App) ManuallySkipSlot(c *gin.Context) {
 	var req struct {
 		SlotID   string `json:"slot_id" binding:"required"`
-		SkipSlot bool   `json:"skip" binding:"required"`
+		SkipSlot bool   `json:"skip"`
 	}
 
 	if err := c.BindJSON(&req); err != nil {
@@ -303,7 +303,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		`UPDATE service_slots SET assigned_group_id = NULL 
 		 WHERE service_day_id IN (
 		 	SELECT service_day_id FROM service_days 
-		 	WHERE quarter = ? AND strftime('%Y', service_date) = ?
+		 	WHERE quarter = ? AND strftime('%Y', service_date) = ? AND skip_slot = FALSE
 		 )`,
 		quarter, yearStr,
 	)

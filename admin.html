@@ -438,6 +438,17 @@
             line-height: 1;
         }
 
+        /* Checked state - skip (remove bg + border) */
+        .badge-checkbox.skip:checked {
+            background: transparent;
+            border: none;
+        }
+
+        .badge-checkbox.skip:checked::after {
+            content: '🔒';
+            font-size: 24px;
+        }
+
         /* Hover state */
         .badge-checkbox:hover:not(:disabled) {
             box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.1);
@@ -534,6 +545,14 @@
 
         .slot_row:has(option.assigned) {
             background: #ffffff;
+        }
+
+        .slot_row:has(input.skip) {
+            background: #edf6ff;
+        }
+
+        .slot_row.skip {
+            background: #edf6ff;
         }
 
         .tooltip {
@@ -718,7 +737,7 @@
                                 <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Gruppe</th>
                                 <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Mitglieder
                                 </th>
-                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Skip</th>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Sperren</th>
                             </tr>
                         </thead>
                         <tbody id="scheduleTableBody">
@@ -848,7 +867,6 @@
                                 membersList = slot.assigned_members.join(', ');
                             }
 
-                            console.log(slot)
                             // Create group dropdown
                             const groupOptions = groups.map(g =>
                                 `<option value="${g.group_id}" ${slot.assigned_group_id === g.group_id ? 'selected class="assigned"' : 'class="unassigned"'}>${g.group_name}</option>`
@@ -869,7 +887,7 @@
                                 </select>
                             </td>
                             <td style="padding: 8px; font-size: 13px;">${membersList}</td>
-                            <td style="padding: 8px; font-size: 13px;"><input class="badge-checkbox" type="checkbox" id="${slot.slot_id}" onclick="toggleSkip(this)" ${slot.skip_slot ? `checked` : ``}></td>
+                            <td style="padding: 8px; font-size: 16px;"><input type="checkbox" id="${slot.slot_id}" onclick="toggleSkip(this)" ${slot.skip_slot ? `checked class="badge-checkbox skip"` : `class="badge-checkbox"`}></td>
                         `;
                             tbody.appendChild(row);
                         });
@@ -1193,9 +1211,10 @@
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ 'slot_id': slotId, 'skip': element.checked })
                     });
-
+                    
                     if (response.ok) {
-                        element.parentNode.classList.remove("disabled");
+                        element.classList.toggle("skip");
+                        element.parentNode.parentNode.classList.toggle("skip"); // this is needed because the UI was not updating
                     } else {
                         const data = await response.json();
                         showAlert('Error: ' + data.error, 'error', 'groupsAlert');
