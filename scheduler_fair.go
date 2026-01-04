@@ -12,6 +12,24 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// Relocates element at s[x] to the end ov the slice.
+// Modifies `s` in place
+func shiftEnd[T any](s []T, x int) []T {
+	if x < 0 {
+		return s
+	}
+	if x >= len(s)-1 {
+		return s
+	}
+	tmp := s[x]
+	// No allocation since the new slice fits capacity
+	s = append(s[:x], s[x+1:]...)
+	// append to the end
+	// no allocation, the new slice fits the capacity
+	s = append(s, tmp)
+	return s
+}
+
 // RunScheduleQuarter - HTTP handler to generate fair schedule for a quarter
 func (a *App) RunScheduleQuarter(c *gin.Context) {
 	var req struct {
@@ -328,14 +346,21 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	}
 	defer prev_slots_rows.Close()
 
+	var prev_slots []map[string]interface{}
+
 	for prev_slots_rows.Next() {
 		var slotID, prev_assigned_group_id, service_date string
 		if err := prev_slots_rows.Scan(&slotID, &prev_assigned_group_id, &service_date); err != nil {
 			continue
 		}
 
-		// TODO: This!
-		fmt.Printf("%s: %s\n", service_date, prev_assigned_group_id)
+		prev_slots = append(prev_slots, map[string]interface{}{
+			"slot_id":                slotID,
+			"service_date":           service_date,
+			"prev_assigned_group_id": prev_assigned_group_id,
+		})
+
+		//fmt.Printf("Prev Slots: %s - %s\n", slotID, prev_assigned_group_id)
 	}
 
 	// Get all slots for this quarter - ORDER BY date, then morning (0) before evening (1)
@@ -458,7 +483,19 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		// Find eligible groups
 		var eligibleGroups []*GroupInfo
 
-		// TODO: check last groups of former quarter for best starting order
+		// Resort groups so that the last used one do not get choosen first
+		num_of_groups := len(groups)
+
+		if len(prev_slots) >= num_of_groups {
+			last_prev_slots := prev_slots[len(prev_slots)-num_of_groups:]
+			for i := range last_prev_slots {
+				s := last_prev_slots[i]
+				if groups[0].ID == s["prev_assigned_group_id"] {
+					shiftEnd(groups, 0)
+				}
+			}
+		}
+
 		for i := range groups {
 			g := &groups[i]
 

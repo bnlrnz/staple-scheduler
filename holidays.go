@@ -55,7 +55,7 @@ func FetchSaxonyHolidays(years []int) (map[string]string, error) {
 			}
 		}
 
-		holidays[fmt.Sprintf("%d-12-24", year)] = "Heilig Abend"
+		holidays[fmt.Sprintf("%d-12-24", year)] = "Heiligabend"
 		holidays[fmt.Sprintf("%d-12-31", year)] = "Silvester"
 	}
 
