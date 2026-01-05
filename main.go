@@ -282,7 +282,8 @@ func (a *App) UpdateMember(c *gin.Context) {
 	memberID := c.Param("member_id")
 
 	var req struct {
-		IsLeader bool `json:"is_leader"`
+		IsLeader sql.NullBool   `json:"is_leader"`
+		groupID  sql.NullString `json:"group_id"`
 	}
 
 	if err := c.BindJSON(&req); err != nil {
@@ -290,40 +291,30 @@ func (a *App) UpdateMember(c *gin.Context) {
 		return
 	}
 
-	// Get members group_id
-	var groupID string
-	err := a.db.QueryRow(
-		"SELECT group_id FROM members WHERE member_id = ?",
-		memberID,
-	).Scan(&groupID)
+	if req.IsLeader.Valid {
+		// Update this members leader status
+		_, err := a.db.Exec(
+			"UPDATE members SET is_leader = ?, updated_at = datetime('now') WHERE member_id = ?",
+			req.IsLeader.Bool, memberID,
+		)
 
-	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Member not found"})
-		return
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update member"})
+			return
+		}
 	}
 
-	// If setting as leader, remove leader status from others in group
-	// if req.IsLeader {
-	// 	_, err := a.db.Exec(
-	// 		"UPDATE members SET is_leader = 0 WHERE group_id = ? AND member_id != ?",
-	// 		groupID, memberID,
-	// 	)
+	if req.groupID.Valid {
+		// Update this members group
+		_, err := a.db.Exec(
+			"UPDATE members SET group_id = ?, updated_at = datetime('now') WHERE member_id = ?",
+			req.groupID.String, memberID,
+		)
 
-	// 	if err != nil {
-	// 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update"})
-	// 		return
-	// 	}
-	// }
-
-	// Update this member
-	_, err = a.db.Exec(
-		"UPDATE members SET is_leader = ?, updated_at = datetime('now') WHERE member_id = ?",
-		req.IsLeader, memberID,
-	)
-
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update member"})
-		return
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update member"})
+			return
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "Member updated successfully"})

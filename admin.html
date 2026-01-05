@@ -584,6 +584,19 @@
             visibility: visible;
         }
 
+        #copyNotification {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #4caf50;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 4px;
+            display: none;
+            z-index: 2000;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+        }
+
         @media (max-width: 768px) {
             .stats {
                 grid-template-columns: 1fr;
@@ -1065,19 +1078,35 @@
             </div>
         </div>
 
+        <!-- Add Member Modal -->
+        <div id="changeGroupModal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <span class="close-btn" onclick="closeModal('changeGroupModal')">&times;</span>
+                    <h2 id="memberNameforGroupChange">Gruppe ändern</h2>
+                </div>
+                <form onsubmit="changeGroup(event)">
+                    <input type="hidden" id="memberIDforGroupChange">
+                    <input type="hidden" id="groupsforGroupChange">
+                                
+                    <div class="form-group">
+                        <label>Gruppe:</label>
+                        <select name="groups" id="groups" >
+
+                        </select>
+                    </div>
+
+                    <div style="display: flex; gap: 10px;">
+                        <button type="submit">Gruppe ändern</button>
+                        <button type="button" class="secondary"
+                            onclick="closeModal('changeGroupModal')">Abbrechen</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
         <!-- Copy Notification -->
-        <div id="copyNotification" style="
-        position: fixed;
-        bottom: 20px;
-        right: 20px;
-        background: #4caf50;
-        color: white;
-        padding: 12px 20px;
-        border-radius: 4px;
-        display: none;
-        z-index: 2000;
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
-    ">
+        <div id="copyNotification">
             ✓ Copied to clipboard!
         </div>
 
@@ -1115,6 +1144,13 @@
 
             function openCreateGroupModal() {
                 document.getElementById('createGroupModal').classList.add('active');
+            }
+
+            function openChangeGroupModal(memberID, memberName, groups) {
+                document.getElementById('memberIDforGroupChange').value = memberID;
+                document.getElementById('groupsforGroupChange').value = groups;
+                document.getElementById('memberNameforGroupChange').innerHTML = "Gruppe für " + memberName + " ändern";
+                document.getElementById('changeGroupModal').classList.add('active');
             }
 
             function closeModal(modalId) {
@@ -1213,10 +1249,29 @@
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ 'slot_id': slotId, 'skip': element.checked })
                     });
-                    
+
                     if (response.ok) {
                         element.classList.toggle("skip");
                         element.parentNode.parentNode.classList.toggle("skip"); // this is needed because the UI was not updating
+                    } else {
+                        const data = await response.json();
+                        showAlert('Error: ' + data.error, 'error', 'groupsAlert');
+                    }
+                } catch (error) {
+                    showAlert('Error: ' + error.message, 'error', 'groupsAlert');
+                }
+            }
+
+            async function changeGroup(memberID, newGroupID) {
+                try {
+                    const response = await fetch(`${API_BASE}/admin/members/${memberId}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ group_id: newGroupID, is_leader: null })
+                    });
+
+                    if (response.ok) {
+                        element.parentNode.classList.remove("disabled");
                     } else {
                         const data = await response.json();
                         showAlert('Error: ' + data.error, 'error', 'groupsAlert');
@@ -1233,7 +1288,7 @@
                         const response = await fetch(`${API_BASE}/admin/members/${memberId}`, {
                             method: 'PUT',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ is_leader: true })
+                            body: JSON.stringify({ is_leader: true, group_id: null })
                         });
 
                         if (response.ok) {
@@ -1345,6 +1400,9 @@
                                                 <div class="member-nonce">ID: ${member.member_id}<br>Nonce: ${member.nonce}</div>
                                             </div>
                                             <div class="member-actions">
+                                                <button class="btn-copy secondary small" onclick="openChangeGroupModal('${member.member_id}', '${member.member_name}', '${JSON.stringify(groups)}')">
+                                                    🔄 Gruppe wechseln
+                                                </button>
                                                 <button class="btn-copy secondary small" onclick="copyToClipboard('${window.location.origin}/member/${member.member_id}/${member.nonce}')">
                                                     📋 URL kopieren
                                                 </button>
