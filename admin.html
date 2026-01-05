@@ -1019,7 +1019,7 @@
                                 <label for="servesSunday">Sonntag</label>
                             </div>
                             <div class="checkbox-item">
-                                <input type="checkbox" id="servesHoliday">
+                                <input type="checkbox" id="servesHoliday" checked>
                                 <label for="servesHoliday">Feiertag</label>
                             </div>
                         </div>
@@ -1282,6 +1282,26 @@
                 }
             }
 
+            async function openDeleteGroupModal(groupId) {
+                if (confirm('Delete this group and all members? This action cannot be undone.')) {
+                    try {
+                        const response = await fetch(`${API_BASE}/admin/groups/${groupId}`, {
+                            method: 'DELETE'
+                        });
+
+                        if (response.ok) {
+                            showAlert('Group deleted successfully', 'success', 'groupsAlert');
+                            loadGroups();
+                            refreshStats();
+                        } else {
+                            showAlert('Error deleting group', 'error', 'groupsAlert');
+                        }
+                    } catch (error) {
+                        showAlert('Error: ' + error.message, 'error', 'groupsAlert');
+                    }
+                }
+            }
+
             async function loadGroups() {
                 try {
                     const response = await fetch(`${API_BASE}/admin/groups`);
@@ -1303,23 +1323,16 @@
                         const membersResponse = await fetch(`${API_BASE}/admin/groups/${group.group_id}/members`);
                         const members = await membersResponse.json() || [];
 
-                        const serves = [
-                            group.serves_saturday ? '📅 Samstag' : '',
-                            group.serves_sunday ? '📅 Sonntag' : '',
-                            group.serves_holiday ? '🎉 Feiertag' : ''
-                        ].filter(Boolean);
-
                         html += `
                         <div class="group-card">
                             <div class="group-header">
                                 <div class="group-name">${group.group_name}</div>
-                                <button class="secondary small" onclick="openAddMemberModal('${group.group_id}')">+ Mitglied hinzufügen</button>
+                                <div>
+                                    <button class="small" onclick="openAddMemberModal('${group.group_id}')">🙋 Mitglied hinzufügen</button>
+                                    <button class="small danger" onclick="openDeleteGroupModal('${group.group_id}')">🗑️ Gruppe Löschen</button>
+                                </div>
                             </div>
                             
-                            <div class="group-constraints">
-                                ${serves.map(s => `<span class="badge">${s}</span>`).join('')}
-                            </div>
-
                             ${members.length > 0 ? `
                                 <div class="group-members">
                                     <strong>Members (${members.length}):</strong>

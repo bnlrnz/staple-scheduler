@@ -347,6 +347,34 @@ func (a *App) DeleteMember(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Member deleted successfully"})
 }
 
+// Handler: Delete a group
+func (a *App) DeleteGroup(c *gin.Context) {
+	groupID := c.Param("group_id")
+
+	// Delete group
+	_, err := a.db.Exec(
+		"DELETE FROM groups WHERE group_id = ?",
+		groupID,
+	)
+
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete group"})
+		return
+	}
+
+	_, err = a.db.Exec(
+		"DELETE FROM members WHERE group_id = ?",
+		groupID,
+	)
+
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete members"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Member deleted successfully"})
+}
+
 // Handler: Remove member leader status
 func (a *App) RemoveLeader(c *gin.Context) {
 	memberID := c.Param("member_id")
@@ -632,6 +660,7 @@ func main() {
 		admin.GET("/groups", app.GetGroups)
 		admin.POST("/members", app.AddMember)
 		admin.GET("/groups/:group_id/members", app.GetGroupMembers)
+		admin.DELETE("/groups/:group_id", app.DeleteGroup)
 		admin.GET("/dashboard", app.AdminDashboard)
 		admin.PUT("/members/:member_id", app.UpdateMember)
 		admin.DELETE("/members/:member_id/leader", app.RemoveLeader)
