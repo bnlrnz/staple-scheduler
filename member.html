@@ -545,7 +545,7 @@
 
             // Show deadline info
             const deadlineDiv = document.getElementById('deadlineInfo');
-            const deadlineLabel = deadline.toLocaleDateString('en-US', { 
+            const deadlineLabel = deadline.toLocaleDateString('de-DE', { 
                 month: 'short', 
                 day: 'numeric',
                 year: 'numeric'
@@ -554,13 +554,13 @@
             if (isDeadlinePassed) {
                 deadlineDiv.innerHTML = `
                     <div class="deadline-info deadline-passed">
-                        ⏰ Deadline passed (${deadlineLabel})
+                        ⏰ Deadline verstrichen (${deadlineLabel})
                     </div>
                 `;
             } else {
                 deadlineDiv.innerHTML = `
                     <div class="deadline-info">
-                        ⏰ Deadline: ${deadlineLabel} (${daysUntilDeadline} days left to submit)
+                        ⏰ Deadline: ${deadlineLabel} (${daysUntilDeadline} Tage verbleibend)
                     </div>
                 `;
             }
