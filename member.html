@@ -370,7 +370,7 @@
 
         // Get current quarter
         function getCurrentQuarter() {
-            const month = new Date().getMonth();
+            const month = new Date().getMonth() + 1;
             if (month >= 1 && month <= 3) return 'Q1';
             if (month >= 4 && month <= 6) return 'Q2';
             if (month >= 7 && month <= 9) return 'Q3';
@@ -383,6 +383,8 @@
             const currentQuarter = getCurrentQuarter();
             const currentIndex = quarters.indexOf(currentQuarter);
             
+            console.log("quarter: " + currentQuarter)
+
             const visible = [];
             for (let i = 0; i < 4; i++) {
                 const idx = (currentIndex + i) % 4;
