@@ -57,8 +57,8 @@ func (a *App) GenerateServiceDays(year int) error {
 		slotTypes := []string{"morning", "evening"}
 		for _, slotType := range slotTypes {
 
-			// no saturday mornings!
-			if dayOfWeek == time.Saturday && slotType == "morning" {
+			// no saturday mornings; unless it's a holiday
+			if dayOfWeek == time.Saturday && slotType == "morning" && !isHoliday {
 				continue
 			}
 
