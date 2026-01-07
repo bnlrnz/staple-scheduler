@@ -282,20 +282,22 @@ func (a *App) UpdateMember(c *gin.Context) {
 	memberID := c.Param("member_id")
 
 	var req struct {
-		IsLeader sql.NullBool   `json:"is_leader"`
-		groupID  sql.NullString `json:"group_id"`
+		IsLeader *bool   `json:"is_leader,omitempty"`
+		GroupID  *string `json:"group_id,omitempty"`
 	}
 
 	if err := c.BindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Invalid request: %s", err)})
 		return
 	}
 
-	if req.IsLeader.Valid {
+	fmt.Printf("UpdateMember: %s isLeader: %t - groupID: %s", memberID, req.IsLeader, req.GroupID)
+
+	if req.IsLeader != nil {
 		// Update this members leader status
 		_, err := a.db.Exec(
 			"UPDATE members SET is_leader = ?, updated_at = datetime('now') WHERE member_id = ?",
-			req.IsLeader.Bool, memberID,
+			req.IsLeader, memberID,
 		)
 
 		if err != nil {
@@ -304,11 +306,11 @@ func (a *App) UpdateMember(c *gin.Context) {
 		}
 	}
 
-	if req.groupID.Valid {
+	if req.GroupID != nil {
 		// Update this members group
 		_, err := a.db.Exec(
 			"UPDATE members SET group_id = ?, updated_at = datetime('now') WHERE member_id = ?",
-			req.groupID.String, memberID,
+			req.GroupID, memberID,
 		)
 
 		if err != nil {

@@ -1087,15 +1087,10 @@
                 </div>
                 <form onsubmit="changeGroup(event)">
                     <input type="hidden" id="memberIDforGroupChange">
-                    <input type="hidden" id="groupsforGroupChange">
-                                
                     <div class="form-group">
-                        <label>Gruppe:</label>
-                        <select name="groups" id="groups" >
-
-                        </select>
+                        <label>Neue Gruppe:</label>
+                        <select id="groups_model_dialog_dropdown"></select>
                     </div>
-
                     <div style="display: flex; gap: 10px;">
                         <button type="submit">Gruppe ändern</button>
                         <button type="button" class="secondary"
@@ -1148,8 +1143,17 @@
 
             function openChangeGroupModal(memberID, memberName, groups) {
                 document.getElementById('memberIDforGroupChange').value = memberID;
-                document.getElementById('groupsforGroupChange').value = groups;
                 document.getElementById('memberNameforGroupChange').innerHTML = "Gruppe für " + memberName + " ändern";
+                var dropdown = document.getElementById('groups_model_dialog_dropdown');
+
+                globalGroups.forEach(group => {
+                    var option = document.createElement('option');
+                    option.value = group.group_id;
+                    option.id = group.group_id;
+                    option.textContent = group.group_name;
+                    dropdown.appendChild(option);
+                });
+
                 document.getElementById('changeGroupModal').classList.add('active');
             }
 
@@ -1262,16 +1266,24 @@
                 }
             }
 
-            async function changeGroup(memberID, newGroupID) {
+            async function changeGroup(event) {
+                event.preventDefault();
+
+                const memberID = document.getElementById('memberIDforGroupChange').value;
+                const newGroupID = document.getElementById('groups_model_dialog_dropdown').value
+
                 try {
-                    const response = await fetch(`${API_BASE}/admin/members/${memberId}`, {
+                    const response = await fetch(`${API_BASE}/admin/members/${memberID}`, {
                         method: 'PUT',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ group_id: newGroupID, is_leader: null })
                     });
 
                     if (response.ok) {
-                        element.parentNode.classList.remove("disabled");
+                        showAlert('Group changed successfully!', 'success', 'groupsAlert');
+                        closeModal('changeGroupModal');
+                        loadGroups();
+                        refreshStats();
                     } else {
                         const data = await response.json();
                         showAlert('Error: ' + data.error, 'error', 'groupsAlert');
@@ -1357,10 +1369,19 @@
                 }
             }
 
+            var globalGroups = {}
+
             async function loadGroups() {
                 try {
                     const response = await fetch(`${API_BASE}/admin/groups`);
-                    const groups = await response.json() || [];
+                    var groups = await response.json() || [];
+                    groups = groups.sort((a,b) => {
+                        if (a.created_at > b.created_at) return 1;
+                        if (a.created_at < b.created_at) return -1;
+                        return 0;
+                    })
+
+                    globalGroups = groups
 
                     const container = document.getElementById('groupsContainer');
 
@@ -1400,7 +1421,7 @@
                                                 <div class="member-nonce">ID: ${member.member_id}<br>Nonce: ${member.nonce}</div>
                                             </div>
                                             <div class="member-actions">
-                                                <button class="btn-copy secondary small" onclick="openChangeGroupModal('${member.member_id}', '${member.member_name}', '${JSON.stringify(groups)}')">
+                                                <button class="btn-copy secondary small" onclick="openChangeGroupModal('${member.member_id}', '${member.member_name}')">
                                                     🔄 Gruppe wechseln
                                                 </button>
                                                 <button class="btn-copy secondary small" onclick="copyToClipboard('${window.location.origin}/member/${member.member_id}/${member.nonce}')">
