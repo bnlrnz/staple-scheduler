@@ -338,6 +338,18 @@
             color: #333;
         }
 
+        .group-card-compact {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 16px;
+            transition: all 0.3s ease;
+        }
+
         .group-card {
             background: white;
             border: 2px solid #e0e0e0;
@@ -664,7 +676,7 @@
             </div>
 
             <div id="dashboardAlert" style="margin-top: 20px;"></div>
-            <div id="groupsContainerMinimal">
+            <div id="groupsContainerMinimal" class="group-card-compact">
                 <div style="text-align: center; padding: 40px;">
                     <div class="loading"></div>
                     <p>Loading groups...</p>
@@ -1395,12 +1407,14 @@
                     let html = '';
                     for (const group of groups) {
                         const membersResponse = await fetch(`${API_BASE}/admin/groups/${group.group_id}/members`);
-                        const members = await membersResponse.json() || [];
+                        var members = await membersResponse.json() || [];
+
+                        members = members.sort((a,b) => b.is_leader)
 
                         html += `
                         <div class="group-card">
                             <div class="group-header">
-                                <div class="group-name">${group.group_name} (${members.length})</div>
+                                <div class="group-name">${group.group_name}</div>
                             </div>
                             
                             ${members.length > 0 ? `
@@ -1409,12 +1423,12 @@
                                         <div class="member-row">
                                             <div class="member-info">
                                                 <div class="member-name">
-                                                    ${member.member_name} ${member.is_leader ? '<span class="badge leader"> 👑 Verantwortlich</span>' : ""}
+                                                    ${member.member_name} ${member.is_leader ? '👑' : ""}
                                                 </div>
                                             </div>
                                             <div class="member-actions">
                                                 <button class="btn-copy secondary small" onclick="window.open('${window.location.origin}/member/${member.member_id}/${member.nonce}')">
-                                                    🔗 Mitgliederseite
+                                                    🔗 Link
                                                 </button>
                                             </div>
                                         </div>
@@ -1461,7 +1475,9 @@
                     let html = '';
                     for (const group of groups) {
                         const membersResponse = await fetch(`${API_BASE}/admin/groups/${group.group_id}/members`);
-                        const members = await membersResponse.json() || [];
+                        var members = await membersResponse.json() || [];
+
+                        members = members.sort((a,b) => b.is_leader)
 
                         html += `
                         <div class="group-card">
