@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Login</title>
+</head>
+<body>
+    <form action="" id="loginForm">
+        <input type="text" id="username" name="username" placeholder="Username" required>
+        <input type="password" id="password" name="password" placeholder="Password" required>
+        <button type="submit" id="submitBtn">Login</button>
+    </form>
+    <div id="error" style="color: red;"></div>
+    <script>
+        const loginform = document.getElementById("loginForm");
+        if (loginform){
+            loginform.addEventListener("submit", function(event){
+                submitForm(event, this)
+            });
+        }
+
+        async function submitForm(e, form) {
+            e.preventDefault();
+
+            const errorDiv = document.getElementById("error");
+            const submitBtn = document.getElementById("submitBtn");
+            submitBtn.disable = true;
+            setTimeout(() => submitBtn.disable = false, 2000);
+
+            const username = document.getElementById("username").value;
+            const password = document.getElementById("password").value;
+            const json_data = {username: username, password: password};
+
+            try {
+                const response = await fetch("/auth/login", {
+                    method: "POST",
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(json_data)
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    const token = data.token;
+                    
+                    // Store token in localStorage
+                    localStorage.setItem("authToken", token);
+                    
+                    // Redirect to dashboard
+                    window.location.href = "/admin";
+                }else{
+                    const data = await response.json();
+                    errorDiv.textContent = data.error || "Login failed";
+                    submitBtn.disabled = false;
+                }
+            } catch (error) {
+                errorDiv.textContent = "Network error: " + error.message;
+                submitBtn.disabled = false;    
+            }
+        }
+    </script>
+</body>
+</html>

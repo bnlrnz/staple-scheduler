@@ -8,11 +8,13 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"staple-scheduler/auth"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	_ "github.com/mattn/go-sqlite3"
+	"golang.org/x/crypto/bcrypt"
 )
 
 // Models
@@ -144,12 +146,9 @@ func (a *App) InitDB(dbPath string) error {
 		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 	);
 
-	CREATE TABLE IF NOT EXISTS admin_actions (
-		action_id TEXT PRIMARY KEY,
-		admin_id TEXT,
-		action_type TEXT NOT NULL,
-		action_details TEXT,
-		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+	CREATE TABLE IF NOT EXISTS admin (
+		admin_id TEXT PRIMARY KEY,
+		password TEXT NOT NULL
 	);
 
 	CREATE INDEX IF NOT EXISTS idx_members_group_id ON members(group_id);
@@ -181,6 +180,16 @@ func (a *App) InitDB(dbPath string) error {
 		}
 	}
 
+	hash, err := bcrypt.GenerateFromPassword([]byte("fn9823sgAJKd019jÖP=!I0fAHFxn9<hnxra<pf"), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+
+	// 2. Insert or update admin row
+	_, err = a.db.Exec(`
+        INSERT OR IGNORE INTO admin (admin_id, password)
+        VALUES ($1, $2)
+    `, "admin", string(hash))
 	return err
 }
 
@@ -188,6 +197,40 @@ func (a *App) InitDB(dbPath string) error {
 func GenerateNonce(memberID string) string {
 	hash := sha256.Sum256([]byte(memberID + time.Now().String() + uuid.New().String()))
 	return hex.EncodeToString(hash[:])
+}
+
+type LoginRequest struct {
+	Username string `json:"username" binding:"required"`
+	Password string `json:"password" binding:"required"`
+}
+
+func (a *App) Login(c *gin.Context) {
+	var req LoginRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	// fetch admin row
+	var storedHash string
+	err := a.db.QueryRow(`SELECT password FROM admin WHERE admin_id = $1`, req.Username).
+		Scan(&storedHash)
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
+		return
+	}
+
+	token, err := auth.GenerateToken(req.Username, 15*time.Minute)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to generate token"})
+		return
+	}
+
+	// Set HTTP-only cookie (browser sends automatically with every request)
+	c.SetCookie("authToken", token, 15*60, "/", "", false, true)
+	// Parameters: name, value, maxAge(seconds), path, domain, secure, httpOnly
+
+	c.JSON(http.StatusOK, gin.H{"token": token})
 }
 
 // Handler: Create Group (Admin)
@@ -622,6 +665,10 @@ func (a *App) serveMemberPanel(c *gin.Context) {
 	})
 }
 
+func LoginPage(c *gin.Context) {
+	c.HTML(http.StatusOK, "login.html", nil)
+}
+
 // Main
 func main() {
 	app := App{}
@@ -643,12 +690,14 @@ func main() {
 	router.LoadHTMLGlob("./*.html")
 
 	// Serve static files
-	router.GET("/", serveAdminPanel)
-	router.GET("/admin", serveAdminPanel)
+	router.GET("/login", LoginPage)
+	router.POST("/auth/login", app.Login)
 
 	// Admin routes
 	admin := router.Group("/admin")
+	admin.Use(auth.AdminAuth())
 	{
+		admin.GET("/", serveAdminPanel)
 		admin.POST("/groups", app.CreateGroup)
 		admin.GET("/groups", app.GetGroups)
 		admin.POST("/members", app.AddMember)
@@ -682,6 +731,8 @@ func main() {
 	router.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
+
+	router.NoRoute(LoginPage)
 
 	port := os.Getenv("PORT")
 	if port == "" {
