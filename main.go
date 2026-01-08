@@ -334,7 +334,7 @@ func (a *App) UpdateMember(c *gin.Context) {
 		return
 	}
 
-	fmt.Printf("UpdateMember: %s isLeader: %t - groupID: %s", memberID, req.IsLeader, req.GroupID)
+	fmt.Printf("UpdateMember: %s isLeader: %t - groupID: %s", memberID, *req.IsLeader, *req.GroupID)
 
 	if req.IsLeader != nil {
 		// Update this members leader status
