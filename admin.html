@@ -647,8 +647,15 @@
 <body>
     <div class="container">
         <header>
-            <h1>🐴 Stalldienstplaner</h1>
-            <p class="subtitle">Admin Panel - Gruppen verwalten, Pläne generieren</p>
+            <div style="display: flex; height: fit-content; width: 100%;">
+                <div style="display: inline-block; width: 50%; float: right;">
+                    <h1>🐴 Stalldienstplaner</h1>
+                    <p class="subtitle">Admin Panel - Gruppen verwalten, Pläne generieren</p>
+                </div>
+                <div style="width: 50%;">
+                    <button style="float: right;" class="button small" onclick="logout()">Logout</button>
+                </div>
+            </div>
         </header>
 
         <div class="tabs">
@@ -778,8 +785,13 @@
             </div>
 
             <script>
-                // ============ SCHEDULE MANAGEMENT ============
+                function logout() {
+                    // Clear cookie by setting maxAge to 0
+                    document.cookie = "authToken=; Max-Age=0; path=/;";
+                    window.location.href = "/login";
+                }
 
+                // ============ SCHEDULE MANAGEMENT ============
                 function runScheduler() {
                     const quarter = document.getElementById('scheduleQuarter').value;
                     const year = parseInt(document.getElementById('scheduleYear').value);
@@ -1394,7 +1406,7 @@
                 try {
                     const response = await fetch(`${API_BASE}/admin/groups`);
                     var groups = await response.json() || [];
-                    groups = groups.sort((a,b) => {
+                    groups = groups.sort((a, b) => {
                         if (a.created_at > b.created_at) return 1;
                         if (a.created_at < b.created_at) return -1;
                         return 0;
@@ -1409,7 +1421,7 @@
                         const membersResponse = await fetch(`${API_BASE}/admin/groups/${group.group_id}/members`);
                         var members = await membersResponse.json() || [];
 
-                        members = members.sort((a,b) => b.is_leader)
+                        members = members.sort((a, b) => b.is_leader)
 
                         html += `
                         <div class="group-card">
@@ -1453,7 +1465,7 @@
                 try {
                     const response = await fetch(`${API_BASE}/admin/groups`);
                     var groups = await response.json() || [];
-                    groups = groups.sort((a,b) => {
+                    groups = groups.sort((a, b) => {
                         if (a.created_at > b.created_at) return 1;
                         if (a.created_at < b.created_at) return -1;
                         return 0;
@@ -1477,7 +1489,7 @@
                         const membersResponse = await fetch(`${API_BASE}/admin/groups/${group.group_id}/members`);
                         var members = await membersResponse.json() || [];
 
-                        members = members.sort((a,b) => b.is_leader)
+                        members = members.sort((a, b) => b.is_leader)
 
                         html += `
                         <div class="group-card">
