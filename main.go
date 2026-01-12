@@ -334,8 +334,6 @@ func (a *App) UpdateMember(c *gin.Context) {
 		return
 	}
 
-	fmt.Printf("UpdateMember: %s isLeader: %t - groupID: %s", memberID, *req.IsLeader, *req.GroupID)
-
 	if req.IsLeader != nil {
 		// Update this members leader status
 		_, err := a.db.Exec(
@@ -349,11 +347,11 @@ func (a *App) UpdateMember(c *gin.Context) {
 		}
 	}
 
-	if req.GroupID != nil {
+	if req.GroupID != nil && *req.GroupID != "" {
 		// Update this members group
 		_, err := a.db.Exec(
 			"UPDATE members SET group_id = ?, updated_at = datetime('now') WHERE member_id = ?",
-			req.GroupID, memberID,
+			*req.GroupID, memberID,
 		)
 
 		if err != nil {
