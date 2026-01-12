@@ -163,6 +163,7 @@ func (a *App) getScheduleStatsInternal(quarter string, year string) (map[string]
 	stats["assigned_slots"] = 0
 	stats["unassigned_slots"] = 0
 	stats["services_per_group"] = make(map[string]int)
+	stats["created_at_per_group"] = make(map[string]string)
 	stats["holidays_per_group"] = make(map[string]int)
 
 	// Count total and assigned slots
@@ -181,13 +182,13 @@ func (a *App) getScheduleStatsInternal(quarter string, year string) (map[string]
 
 	// Services per group
 	rows, err := a.db.Query(
-		`SELECT g.group_name, COUNT(ss.slot_id) as count 
+		`SELECT g.group_name, COUNT(ss.slot_id) as count, g.created_at
 		 FROM groups g 
 		 LEFT JOIN service_slots ss ON g.group_id = ss.assigned_group_id 
 		 LEFT JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
 		 WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? 
 		 GROUP BY g.group_id, g.group_name 
-		 ORDER BY count DESC`,
+		 ORDER BY g.created_at DESC`,
 		quarter, year,
 	)
 
@@ -195,16 +196,20 @@ func (a *App) getScheduleStatsInternal(quarter string, year string) (map[string]
 		defer rows.Close()
 
 		servicesPerGroup := make(map[string]int)
+		creatdAtPerGroup := make(map[string]string)
 		for rows.Next() {
 			var groupName string
 			var count int
+			var created_at string
 
-			if err := rows.Scan(&groupName, &count); err == nil {
+			if err := rows.Scan(&groupName, &count, &created_at); err == nil {
 				servicesPerGroup[groupName] = count
+				creatdAtPerGroup[groupName] = created_at
 			}
 		}
 
 		stats["services_per_group"] = servicesPerGroup
+		stats["created_at_per_group"] = creatdAtPerGroup
 	}
 
 	// Holidays per group

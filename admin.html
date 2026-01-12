@@ -648,7 +648,7 @@
     <div class="container">
         <header>
             <div style="display: flex; height: fit-content; width: 100%;">
-                <div style="display: inline-block; width: 50%; float: right;">
+                <div style="width: 50%; float: right;">
                     <h1>🐴 Stalldienstplaner</h1>
                     <p class="subtitle">Admin Panel - Gruppen verwalten, Pläne generieren</p>
                 </div>
@@ -871,6 +871,12 @@
                         console.error('Failed to load groups:', e);
                     }
 
+                    groups = groups.sort((a, b) => {
+                        if (a.created_at > b.created_at) return 1;
+                        if (a.created_at < b.created_at) return -1;
+                        return 0;
+                    })
+
                     // Group slots by date first
                     const slotsByDate = {};
                     slots.forEach(slot => {
@@ -898,7 +904,7 @@
                             const formattedDate = dateObj.toLocaleDateString("de-DE", { weekday: 'long', day: 'numeric', month: 'long' });
 
                             const timeEmoji = slot.slot_type === 'morning' ? '🌅' : '🌙';
-                            const timeLabel = slot.slot_type === 'morning' ? 'Morgens' : 'Abends';
+                            const timeLabel = slot.slot_type === 'morning' ? 'morgens' : 'abends';
 
                             // Show holiday name if special
                             let holidayDisplay = '';
