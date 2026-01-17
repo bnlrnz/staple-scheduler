@@ -316,6 +316,23 @@ func (a *App) ManuallySkipSlot(c *gin.Context) {
 	}
 }
 
+type GroupInfo struct {
+	ID              string
+	Name            string
+	ServesSaturday  bool
+	ServesSunday    bool
+	ServesHoliday   bool
+	ServiceCount    int
+	HolidayCount    int
+	LastServiceDate time.Time
+	LastSlot        int
+	CurrentDateUse  int // How many slots on current date (0 or 1)
+}
+
+func (g GroupInfo) String() string {
+	return fmt.Sprintf("%s - %s: ServiceCount %d\n", g.ID, g.Name, g.ServiceCount)
+}
+
 // ScheduleQuarterFair - Core fair scheduling algorithm
 func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	var problems []string
@@ -411,28 +428,15 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 
 	// Get all groups with their constraints and current load
 	groupRows, err := a.db.Query(
-		`SELECT group_id, group_name, serves_saturday, serves_sunday, serves_holiday 
+		`SELECT group_id, group_name, serves_saturday, serves_sunday, serves_holiday
 		 FROM groups 
-		 ORDER BY group_name`,
+		 ORDER BY created_at`,
 	)
 
 	if err != nil {
 		return nil, err
 	}
 	defer groupRows.Close()
-
-	type GroupInfo struct {
-		ID              string
-		Name            string
-		ServesSaturday  bool
-		ServesSunday    bool
-		ServesHoliday   bool
-		ServiceCount    int
-		HolidayCount    int
-		LastServiceDate time.Time
-		LastSlot        int
-		CurrentDateUse  int // How many slots on current date (0 or 1)
-	}
 
 	var groups []GroupInfo
 	groupMap := make(map[string]*GroupInfo)
@@ -487,6 +491,8 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 
 		// Find eligible groups
 		var eligibleGroups []*GroupInfo
+
+		prev_stats, err := a.getScheduleStatsInternal(fmt.Sprintf("%d", prev_year), prev_quarter)
 
 		// Resort groups so that the last used one do not get choosen first
 		num_of_groups := len(groups)
@@ -560,6 +566,13 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 				continue
 			}
 
+			// if we have former services, add them directly so the fairness algorithm will prioritize groups with less services
+			if services_per_group, ok := prev_stats["services_per_group"]; ok {
+				if groupCount, ok := services_per_group.(map[string]int)[g.ID]; ok {
+					g.ServiceCount = groupCount
+				}
+			}
+
 			eligibleGroups = append(eligibleGroups, g)
 		}
 
@@ -609,7 +622,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 
 		// Assign to least-loaded group
 		assignedGroup := eligibleGroups[0]
-		_, err := a.db.Exec(
+		_, err = a.db.Exec(
 			"UPDATE service_slots SET assigned_group_id = ?, problems = NULL WHERE slot_id = ?", // also delete any problems
 			assignedGroup.ID, slotID,
 		)
