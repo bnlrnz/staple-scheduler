@@ -55,8 +55,24 @@ func FetchSaxonyHolidays(years []int) (map[string]string, error) {
 			}
 		}
 
+		// We cound those as holidays for our purposes
 		holidays[fmt.Sprintf("%d-12-24", year)] = "Heiligabend"
 		holidays[fmt.Sprintf("%d-12-31", year)] = "Silvester"
+
+		// Even more "holidays" since a lot of people are away over "long weekends"
+		long_weekend_holidays := [2]string{"Pfingstmontag", "Ostermontag"}
+
+		for _, holidayName := range long_weekend_holidays {
+			// Get date for holiday
+			for hDate, hName := range holidays {
+				if holidayName == hName {
+					// Saturday counts as holiday
+					d, _ := time.Parse(time.DateOnly, hDate)
+					new_d := d.AddDate(0, 0, -2).Format(time.DateOnly)
+					holidays[new_d] = "langes Wochenende"
+				}
+			}
+		}
 	}
 
 	return holidays, nil
