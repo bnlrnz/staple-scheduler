@@ -616,6 +616,11 @@
 
             const frozenClass = isDeadlinePassed ? 'frozen' : '';
 
+            console.log(slots)
+
+            only_morning = slots.morning ? slots.evening == null : false
+            only_evening = slots.evening ? slots.morning == null : false
+
             return `
                 <div class="day-card ${frozenClass}">
                     <div class="day-header">
@@ -625,7 +630,7 @@
                         </div>
                     </div>
 
-                    <div class="slots-container">
+                    <div class="slots-container" style="${only_morning ? 'direction: ltr;' : only_evening ? 'direction: rtl;': ''}">
                         ${slots.evening ? renderSlot(slots.evening, '🌆', 'abends', isDeadlinePassed) : ''}
                         ${slots.morning ? renderSlot(slots.morning, '🌅', 'morgens', isDeadlinePassed) : ''}
                     </div>

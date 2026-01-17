@@ -62,6 +62,11 @@ func (a *App) GenerateServiceDays(year int) error {
 				continue
 			}
 
+			// no evening service on Heiligabend
+			if holidayName == "Heiligabend" && slotType == "evening" {
+				continue
+			}
+
 			slotID := fmt.Sprintf("%s-%s", serviceDayID, slotType)
 			slotName := fmt.Sprintf("%s %s %s", dayName, slotType, dateStr)
 
