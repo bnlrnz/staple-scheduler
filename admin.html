@@ -1004,16 +1004,35 @@
                         <div style="font-size: 12px; color: #666; text-transform: uppercase;">${stat.label}</div>`;
                         statsContent.appendChild(card);
                     });
+                    
+                    services_per_group = []
+                    for (let i = 0; i < Object.keys(stats.services_per_group).length; ++i) {
+                        group = Object.keys(stats.services_per_group)[i]
+                        count = stats.services_per_group[group]
+                        count_mornings = stats.mornings_per_group[group]
+                        count_evenings = stats.evenings_per_group[group]
+                        created = stats.created_at_per_group[group]
+                        services_per_group.push([group, count, count_mornings, count_evenings, created])
+                    }
+
+                    services_per_group.sort((a, b) => a[2] > b[2])
+                    
+                    console.log(stats)
 
                     // Services per group
-                    Object.entries(stats.services_per_group).forEach(([group, count]) => {
+                    Object.entries(services_per_group).forEach((entry) => {
+                        entry = entry[1]
+                        const group = entry[0]
+                        const count = entry[1]
+                        const mornings = entry[2]
+                        const evenings = entry[3]
                         const card = document.createElement('div');
                         card.style.cssText = 'background: white; padding: 15px; border-radius: 6px; border-left: 4px solid #6c757d;';
                         const holidays = stats.holidays_per_group[group] || 0;
                         card.innerHTML = `
                         <div style="font-size: 12px; color: #666; text-transform: uppercase;">${group}</div>
                         <div style="font-size: 20px; font-weight: 600; color: #333;">${count} Dienste</div>
-                        <div style="font-size: 12px; color: #999; margin-top: 5px;">(${holidays} Feiertage)</div>`;
+                        <div style="font-size: 12px; color: #999; margin-top: 5px;">🌅${mornings} 🌙${evenings} 🎉${holidays}</div>`;
                         statsContent.appendChild(card);
                     });
                 }

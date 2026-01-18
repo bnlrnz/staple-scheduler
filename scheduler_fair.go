@@ -163,6 +163,8 @@ func (a *App) getScheduleStatsInternal(quarter string, year string) (map[string]
 	stats["assigned_slots"] = 0
 	stats["unassigned_slots"] = 0
 	stats["services_per_group"] = make(map[string]int)
+	stats["mornings_per_group"] = make(map[string]int)
+	stats["evenings_per_group"] = make(map[string]int)
 	stats["created_at_per_group"] = make(map[string]string)
 	stats["holidays_per_group"] = make(map[string]int)
 
@@ -182,7 +184,7 @@ func (a *App) getScheduleStatsInternal(quarter string, year string) (map[string]
 
 	// Services per group
 	rows, err := a.db.Query(
-		`SELECT g.group_name, COUNT(ss.slot_id) as count, g.created_at
+		`SELECT g.group_name, COUNT(ss.slot_id) as count, g.created_at, COUNT(CASE WHEN ss.slot_type == "morning" then 1 ELSE null END) AS mornings_per_group, COUNT(CASE WHEN ss.slot_type == "evening" then 1 ELSE null END) AS evenings_per_group
 		 FROM groups g 
 		 LEFT JOIN service_slots ss ON g.group_id = ss.assigned_group_id 
 		 LEFT JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
@@ -196,19 +198,27 @@ func (a *App) getScheduleStatsInternal(quarter string, year string) (map[string]
 		defer rows.Close()
 
 		servicesPerGroup := make(map[string]int)
+		morningsPerGroup := make(map[string]int)
+		eveningsPerGroup := make(map[string]int)
 		creatdAtPerGroup := make(map[string]string)
 		for rows.Next() {
 			var groupName string
 			var count int
+			var count_mornings int
+			var count_evenings int
 			var created_at string
 
-			if err := rows.Scan(&groupName, &count, &created_at); err == nil {
+			if err := rows.Scan(&groupName, &count, &created_at, &count_mornings, &count_evenings); err == nil {
 				servicesPerGroup[groupName] = count
+				morningsPerGroup[groupName] = count_mornings
+				eveningsPerGroup[groupName] = count_evenings
 				creatdAtPerGroup[groupName] = created_at
 			}
 		}
 
 		stats["services_per_group"] = servicesPerGroup
+		stats["mornings_per_group"] = morningsPerGroup
+		stats["evenings_per_group"] = eveningsPerGroup
 		stats["created_at_per_group"] = creatdAtPerGroup
 	}
 
