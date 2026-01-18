@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"time"
 )
 
@@ -12,6 +13,22 @@ func (a *App) checkIfHoliday(date time.Time) (bool, string) {
 		return true, holiday
 	}
 	return false, ""
+}
+
+func (a *App) GenerateServiceDaysIfNotExist(year int) error {
+	var existingDays int
+	a.db.QueryRow(
+		`SELECT COUNT(*) FROM service_days WHERE strftime('%Y', service_date) = ?`,
+		year,
+	).Scan(&existingDays)
+
+	if existingDays == 0 {
+		if err := a.GenerateServiceDays(year); err != nil {
+			log.Printf("Warning: Could not generate service days for %d: %v", year, err)
+			return err
+		}
+	}
+	return nil
 }
 
 // Generate all service days for a given year

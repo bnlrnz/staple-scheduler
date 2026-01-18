@@ -833,8 +833,7 @@
                 function loadScheduleDetails() {
                     const quarter = document.getElementById('scheduleQuarter').value;
                     const now = new Date();
-                    const year = now.getFullYear()
-                    document.getElementById('scheduleYear').value = year;
+                    const year = document.getElementById('scheduleYear').value
 
                     fetch(`/admin/schedule/${quarter}/${year}/details`)
                         .then(r => r.json())
@@ -1015,10 +1014,8 @@
                         services_per_group.push([group, count, count_mornings, count_evenings, created])
                     }
 
-                    services_per_group.sort((a, b) => a[2] > b[2])
+                    services_per_group.sort((a, b) => a[4] > b[4])
                     
-                    console.log(stats)
-
                     // Services per group
                     Object.entries(services_per_group).forEach((entry) => {
                         entry = entry[1]
@@ -1607,6 +1604,8 @@
             window.onload = () => {
                 refreshStats();
                 loadGroupsMinimal();
+                const year = now.getFullYear()
+                document.getElementById('scheduleYear').value = year;
             };
         </script>
 </body>

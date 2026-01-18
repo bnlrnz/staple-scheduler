@@ -65,6 +65,11 @@ func (a *App) GetScheduleDetails(c *gin.Context) {
 	quarter := c.Param("quarter")
 	year := c.Param("year")
 
+	year_int, err := strconv.Atoi(year)
+	if err == nil {
+		a.GenerateServiceDaysIfNotExist(year_int)
+	}
+
 	rows, err := a.db.Query(
 		`SELECT ss.slot_id, ss.slot_type, ss.skip_slot, ss.problems, sd.service_date, sd.day_name, sd.is_special, sd.special_name, ss.assigned_group_id, COALESCE(g.group_name, 'unassigned') as group_name 
 		 FROM service_slots ss 

@@ -167,19 +167,10 @@ func (a *App) InitDB(dbPath string) error {
 	// Generate service days for current year and next 2 years
 	currentYear := time.Now().Year()
 	for year := currentYear; year <= currentYear+2; year++ {
-		var existingDays int
-		a.db.QueryRow(
-			`SELECT COUNT(*) FROM service_days WHERE strftime('%Y', service_date) = ?`,
-			year,
-		).Scan(&existingDays)
-
-		if existingDays == 0 {
-			if err := a.GenerateServiceDays(year); err != nil {
-				log.Printf("Warning: Could not generate service days for %d: %v", year, err)
-			}
-		}
+		a.GenerateServiceDaysIfNotExist(year)
 	}
 
+	// TODO: remove/secure in production
 	hash, err := bcrypt.GenerateFromPassword([]byte("fn9823sgAJKd019jÖP=!I0fAHFxn9<hnxra<pf"), bcrypt.DefaultCost)
 	if err != nil {
 		return err
