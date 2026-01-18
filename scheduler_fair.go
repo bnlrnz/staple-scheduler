@@ -333,6 +333,8 @@ type GroupInfo struct {
 	ServesSunday    bool
 	ServesHoliday   bool
 	ServiceCount    int
+	MorningCount    int
+	EveningCount    int
 	HolidayCount    int
 	LastServiceDate time.Time
 	LastSlot        int
@@ -460,6 +462,8 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 
 		// Initialize counts to 0 (will be updated as we assign slots)
 		g.ServiceCount = 0
+		g.MorningCount = 0
+		g.EveningCount = 0
 		g.HolidayCount = 0
 		g.LastServiceDate = time.Time{}
 		g.CurrentDateUse = 0
@@ -583,6 +587,18 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 				}
 			}
 
+			if mornings_per_group, ok := prev_stats["mornings_per_group"]; ok {
+				if groupCount, ok := mornings_per_group.(map[string]int)[g.ID]; ok {
+					g.MorningCount = groupCount
+				}
+			}
+
+			if evenings_per_group, ok := prev_stats["evenings_per_group"]; ok {
+				if groupCount, ok := evenings_per_group.(map[string]int)[g.ID]; ok {
+					g.EveningCount = groupCount
+				}
+			}
+
 			eligibleGroups = append(eligibleGroups, g)
 		}
 
@@ -604,6 +620,14 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			// Second priority: for holidays, least holiday assignments
 			if isSpecial && eligibleGroups[i].HolidayCount != eligibleGroups[j].HolidayCount {
 				return eligibleGroups[i].HolidayCount < eligibleGroups[j].HolidayCount
+			}
+
+			if slotType == "morning" && eligibleGroups[i].MorningCount != eligibleGroups[j].MorningCount {
+				return eligibleGroups[i].MorningCount < eligibleGroups[j].MorningCount
+			}
+
+			if slotType == "evening" && eligibleGroups[i].EveningCount != eligibleGroups[j].EveningCount {
+				return eligibleGroups[i].EveningCount < eligibleGroups[j].EveningCount
 			}
 
 			// Third priority: longest time gap since last service (prefer groups that haven't served recently)
@@ -642,6 +666,12 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			assignedGroup.ServiceCount++
 			if isSpecial {
 				assignedGroup.HolidayCount++
+			}
+			if slotType == "morning" {
+				assignedGroup.MorningCount++
+			}
+			if slotType == "evening" {
+				assignedGroup.EveningCount++
 			}
 			assignedGroup.LastServiceDate, _ = time.Parse("2006-01-02", serviceDate)
 			assignedGroup.LastSlot = slot_count
