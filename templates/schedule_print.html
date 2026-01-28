@@ -198,7 +198,7 @@
                     members = await membersResponse.json() || [];
                     members = members.sort((a, b) => { return (a['is_leader'] === b['is_leader']) ? 0 : a['is_leader'] ? -1 : 1; })
                     const membersString = members.map((e, i) => { return e['is_leader'] ? "<span style='font-weight: bold;'>" + e['member_name'] + "</span>" : e['member_name'] });
-                    group['members'] = membersString;
+                    group['members'] = membersString.join(", ");
                 }
 
                 // Render the printable table

@@ -362,10 +362,10 @@
 
         // Quarter configuration with deadline dates
         const quarterConfig = {
-            'Q1': { deadlineMonth: 11, deadlineDay: 15 },
-            'Q2': { deadlineMonth: 2, deadlineDay: 15 },
-            'Q3': { deadlineMonth: 5, deadlineDay: 15 },
-            'Q4': { deadlineMonth: 8, deadlineDay: 15 }
+            'Q1': { deadlineMonth: 11, deadlineDay: 1 },
+            'Q2': { deadlineMonth: 2, deadlineDay: 1 },
+            'Q3': { deadlineMonth: 5, deadlineDay: 1 },
+            'Q4': { deadlineMonth: 8, deadlineDay: 1 }
         };
 
         // Get current quarter
@@ -540,7 +540,7 @@
             const deadline = new Date(deadlineYear, config.deadlineMonth, config.deadlineDay);
 
             const now = new Date();
-            const isDeadlinePassed = false;//now > deadline;
+            const isDeadlinePassed = now > deadline;
             const daysUntilDeadline = Math.ceil((deadline - now) / (1000 * 60 * 60 * 24));
 
             // Show deadline info
