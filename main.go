@@ -635,7 +635,18 @@ func (a *App) GetHolidays(c *gin.Context) {
 
 // Serve admin panel
 func serveAdminPanel(c *gin.Context) {
-	c.File("admin.html")
+	c.HTML(http.StatusOK, "admin.html", nil)
+}
+
+// Handler for the printable schedule page - just renders the HTML template
+func (a *App) GetPrintableSchedule(c *gin.Context) {
+	quarter := c.Param("quarter")
+	year := c.Param("year")
+
+	c.HTML(http.StatusOK, "schedule_print.html", gin.H{
+		"Quarter": quarter,
+		"Year":    year,
+	})
 }
 
 // Serve member panel
@@ -676,7 +687,7 @@ func main() {
 	// Setup Gin router
 	router := gin.Default()
 
-	router.LoadHTMLGlob("./*.html")
+	router.LoadHTMLGlob("./templates/*.html")
 
 	// Serve static files
 	router.GET("/login", LoginPage)
@@ -699,6 +710,7 @@ func main() {
 		admin.POST("/schedule/run", app.RunScheduleQuarter)                      // Trigger scheduler
 		admin.GET("/schedule/:quarter/:year/details", app.GetScheduleDetails)    // View schedule
 		admin.GET("/schedule/:quarter/:year/stats", app.GetScheduleStatsHandler) // Get stats
+		admin.GET("/schedule/:quarter/:year/print", app.GetPrintableSchedule)    // Printable table
 		admin.PUT("/schedule/assign/:slot_id", app.ManuallyAssignSlot)           // Manual reassignment
 		admin.POST("/schedule/assign/skip/:slot_id", app.ManuallySkipSlot)       // Manual skip
 	}

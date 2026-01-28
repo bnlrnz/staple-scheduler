@@ -1,0 +1,313 @@
+{{ define "schedule_print.html" }}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Schedule Print - {{ .Quarter }} {{ .Year }}</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            color: #333;
+            background: #fff;
+        }
+
+        .print-schedule {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .print-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 0px;
+        }
+
+        .print-table th {
+            background-color: #f5f5f5;
+            border: 1px solid #333;
+            padding: 6px;
+            text-align: left;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .print-table td {
+            border: 1px solid #333;
+            padding: 5px 6px;
+            font-size: 13px;
+            height: 30px;
+        }
+
+        .print-table tbody tr:nth-child(odd) {
+            background-color: #fafafa;
+        }
+
+        .print-table tbody tr:nth-child(even) {
+            background-color: #fff;
+        }
+
+        .holiday {
+            font-weight: bold;
+            color: #c00;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            font-size: 16px;
+            color: #666;
+        }
+
+        .error {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+            padding: 12px;
+            border-radius: 4px;
+            margin: 20px 0;
+        }
+
+        @media print {
+            body {
+                margin: 0;
+                padding: 0;
+            }
+
+            .print-schedule {
+                padding: 0;
+            }
+
+            .print-table {
+                page-break-inside: avoid;
+            }
+
+            .print-table tbody tr {
+                page-break-inside: avoid;
+            }
+
+            a {
+                color: #333;
+                text-decoration: none;
+            }
+
+            .no-print {
+                display: none;
+            }
+        }
+
+        .button-container {
+            text-align: center;
+            margin: 20px 0;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            margin: 0 5px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .btn:hover {
+            background-color: #0056b3;
+        }
+
+        .btn-secondary {
+            background-color: #6c757d;
+        }
+
+        .btn-secondary:hover {
+            background-color: #545b62;
+        }
+
+        @media print {
+            .button-container {
+                display: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="print-schedule">
+        <div id="loadingMessage" class="loading">Loading schedule...</div>
+        <div id="errorMessage"></div>
+
+        <table class="print-table" id="scheduleTable" style="display: none;">
+            <thead>
+                <tr>
+                    <th style="width: 20%;">Datum</th>
+                    <th style="width: 40%;">Morgens</th>
+                    <th style="width: 40%;">Abends</th>
+                </tr>
+            </thead>
+            <tbody id="scheduleTableBody">
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        // Get quarter and year from URL
+        const pathParts = window.location.pathname.split('/');
+        const quarter = pathParts[pathParts.length - 3];
+        const year = pathParts[pathParts.length - 2];
+
+        // Load schedule data on page load
+        document.addEventListener('DOMContentLoaded', loadPrintableSchedule);
+
+        async function loadPrintableSchedule() {
+            try {
+                // Fetch schedule details
+                const slotsResponse = await fetch(`/admin/schedule/${quarter}/${year}/details`);
+                if (!slotsResponse.ok) {
+                    throw new Error(`Failed to load schedule: ${slotsResponse.statusText}`);
+                }
+                const slots = await slotsResponse.json();
+
+                if (!slots || slots.length === 0) {
+                    displayError('No schedule found for this quarter');
+                    return;
+                }
+
+                // Fetch groups
+                const groupsResponse = await fetch('/admin/groups');
+                if (!groupsResponse.ok) {
+                    throw new Error('Failed to load groups');
+                }
+                const groups = await groupsResponse.json() || [];
+
+                // fetch all group members (adjust URL to your API)                
+                for (const group of groups) {
+                    const membersResponse = await fetch(`/admin/groups/${group.group_id}/members`);
+                    if (!membersResponse.ok) throw new Error('Failed to load group members');
+                    members = await membersResponse.json() || [];
+                    members = members.sort((a, b) => { return (a['is_leader'] === b['is_leader']) ? 0 : a['is_leader'] ? -1 : 1; })
+                    const membersString = members.map((e, i) => { return e['is_leader'] ? "<span style='font-weight: bold;'>" + e['member_name'] + "</span>" : e['member_name'] });
+                    group['members'] = membersString;
+                }
+
+                // Render the printable table
+                renderPrintableTable(slots, groups, quarter, year);
+
+                // Hide loading message and show table
+                document.getElementById('loadingMessage').style.display = 'none';
+                document.getElementById('scheduleTable').style.display = 'table';
+            } catch (err) {
+                displayError(`Error: ${err.message}`);
+            }
+        }
+
+        function displayError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.innerHTML = `<div class="error">${message}</div>`;
+            document.getElementById('loadingMessage').style.display = 'none';
+        }
+
+        async function renderPrintableTable(slots, groups, quarter, year) {
+            const tbody = document.getElementById('scheduleTableBody');
+            tbody.innerHTML = '';
+
+            // Sort groups by creation date
+            groups.sort((a, b) => {
+                if (a.created_at > b.created_at) return 1;
+                if (a.created_at < b.created_at) return -1;
+                return 0;
+            });
+
+            // Group slots by date first
+            const slotsByDate = {};
+            slots.forEach(slot => {
+                if (!slotsByDate[slot.service_date]) {
+                    slotsByDate[slot.service_date] = {
+                        morning: null,
+                        evening: null,
+                        isSpecial: false,
+                        specialName: ''
+                    };
+                }
+
+                if (slot.slot_type === 'morning') {
+                    slotsByDate[slot.service_date].morning = slot;
+                } else {
+                    slotsByDate[slot.service_date].evening = slot;
+                }
+
+                if (slot.is_special && slot.special_name) {
+                    slotsByDate[slot.service_date].isSpecial = true;
+                    slotsByDate[slot.service_date].specialName = slot.special_name;
+                }
+            });
+
+            // Render in date order
+            const sortedDates = Object.keys(slotsByDate).sort();
+            sortedDates.forEach(dateStr => {
+                const dayData = slotsByDate[dateStr];
+
+                // Format date as "4. Januar 2026"
+                const dateObj = new Date(dateStr);
+                var formattedDate = dateObj.toLocaleDateString("de-DE", {
+                    day: '2-digit',
+                    month: 'short',
+                    year: '2-digit'
+                });
+
+                // Get group names
+                let morningGroup = null;
+                if (dayData.morning && dayData.morning.assigned_group_id) {
+                    const group = groups.find(g => g.group_id === dayData.morning.assigned_group_id);
+                    if (group) {
+                        morningGroup = group;
+                    }
+                }
+
+                let eveningGroup = null;
+                if (dayData.evening && dayData.evening.assigned_group_id) {
+                    const group = groups.find(g => g.group_id === dayData.evening.assigned_group_id);
+                    if (group) {
+                        eveningGroup = group;
+                    }
+                }
+
+                if (dayData.isSpecial && dayData.specialName) {
+                    formattedDate = formattedDate + " <span style='color: grey;font-size:10px;'>" + dayData.specialName + "</span>";
+                }
+
+                const row = document.createElement('tr');
+                row.innerHTML = `
+    <td>${formattedDate}</td>
+    <td>
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;">
+            <span>${morningGroup ? morningGroup.group_name : "-"}</span>
+            ${morningGroup ? `<span style="color: grey; font-size: 10px; text-align: right;">${morningGroup.members}</span>` : ""}
+        </div>
+    </td>
+    <td>
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;">
+            <span>${eveningGroup ? eveningGroup.group_name : "-"}</span>
+            ${eveningGroup ? `<span style="color: grey; font-size: 10px; text-align: right;">${eveningGroup.members}</span>` : ""}
+        </div>
+    </td>
+`;
+                tbody.appendChild(row);
+            });
+        }
+    </script>
+</body>
+
+</html>
+{{ end }}

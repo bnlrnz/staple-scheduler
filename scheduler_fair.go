@@ -347,7 +347,7 @@ type GroupInfo struct {
 }
 
 func (g GroupInfo) String() string {
-	return fmt.Sprintf("%s - %s: ServiceCount %d\n", g.ID, g.Name, g.ServiceCount)
+	return fmt.Sprintf("%s - %s\t ServiceCount %d\tLastSlot %d\n", g.ID, g.Name, g.ServiceCount, g.LastSlot)
 }
 
 // ScheduleQuarterFair - Core fair scheduling algorithm
@@ -627,13 +627,13 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 				return eligibleGroups[i].HolidayCount < eligibleGroups[j].HolidayCount
 			}
 
-			if slotType == "morning" && eligibleGroups[i].MorningCount != eligibleGroups[j].MorningCount {
-				return eligibleGroups[i].MorningCount < eligibleGroups[j].MorningCount
-			}
+			// if slotType == "evening" && eligibleGroups[i].EveningCount != eligibleGroups[j].EveningCount {
+			// 	return eligibleGroups[i].EveningCount < eligibleGroups[j].EveningCount
+			// }
 
-			if slotType == "evening" && eligibleGroups[i].EveningCount != eligibleGroups[j].EveningCount {
-				return eligibleGroups[i].EveningCount < eligibleGroups[j].EveningCount
-			}
+			// if slotType == "morning" && eligibleGroups[i].MorningCount != eligibleGroups[j].MorningCount {
+			// 	return eligibleGroups[i].MorningCount < eligibleGroups[j].MorningCount
+			// }
 
 			// Third priority: longest time gap since last service (prefer groups that haven't served recently)
 			// If a group has never served (LastServiceDate is zero), it should come first
@@ -651,6 +651,8 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			// Both have served or both haven't - compare slots (higher is better = longer gap)
 			return eligibleGroups[i].LastSlot < eligibleGroups[j].LastSlot
 		})
+
+		fmt.Printf("%v\n\n", eligibleGroups)
 
 		if len(eligibleGroups) == 0 {
 			problems = append(problems, fmt.Sprintf("%s %s: No eligible groups", serviceDateShort, slotType))
@@ -679,8 +681,8 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 				assignedGroup.EveningCount++
 			}
 			assignedGroup.LastServiceDate, _ = time.Parse("2006-01-02", serviceDate)
-			assignedGroup.LastSlot = slot_count
-			assignedGroup.CurrentDateUse++ // Mark that this group is used on this date
+			assignedGroup.LastSlot = slot_count + 1 // starting at 0 would confuse
+			assignedGroup.CurrentDateUse++          // Mark that this group is used on this date
 		}
 	}
 
