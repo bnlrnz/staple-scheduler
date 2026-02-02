@@ -669,6 +669,10 @@ func LoginPage(c *gin.Context) {
 	c.HTML(http.StatusOK, "login.html", nil)
 }
 
+func ServeLinks(c *gin.Context) {
+	c.HTML(http.StatusOK, "links.html", nil)
+}
+
 // Main
 func main() {
 	app := App{}
@@ -699,9 +703,9 @@ func main() {
 	{
 		admin.GET("/", serveAdminPanel)
 		admin.POST("/groups", app.CreateGroup)
-		admin.GET("/groups", app.GetGroups)
+		// admin.GET("/groups", app.GetGroups)
 		admin.POST("/members", app.AddMember)
-		admin.GET("/groups/:group_id/members", app.GetGroupMembers)
+		// admin.GET("/groups/:group_id/members", app.GetGroupMembers)
 		admin.DELETE("/groups/:group_id", app.DeleteGroup)
 		admin.GET("/dashboard", app.AdminDashboard)
 		admin.PUT("/members/:member_id", app.UpdateMember)
@@ -721,6 +725,13 @@ func main() {
 		member.GET("/availability", app.GetMemberAvailability)
 		member.POST("/availability", app.MarkAvailability)
 	}
+
+	// unrestricted for links page
+	router.GET("/groups", app.GetGroups)
+	router.GET("/groups/:group_id/members", app.GetGroupMembers)
+
+	// show links page
+	router.GET("/links", ServeLinks)
 
 	// Returns current holidays
 	router.GET("/holidays", app.GetHolidays)

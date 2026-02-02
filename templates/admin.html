@@ -880,7 +880,7 @@
                     // Load available groups first
                     let groups = [];
                     try {
-                        const groupsResponse = await fetch('/admin/groups');
+                        const groupsResponse = await fetch('/groups');
                         groups = await groupsResponse.json() || [];
                     } catch (e) {
                         console.error('Failed to load groups:', e);
@@ -1255,7 +1255,7 @@
                 const servesHoliday = document.getElementById('servesHoliday').checked;
 
                 try {
-                    const response = await fetch(`${API_BASE}/admin/groups`, {
+                    const response = await fetch(`${API_BASE}/groups`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
@@ -1442,7 +1442,7 @@
 
             async function loadGroupsMinimal() {
                 try {
-                    const response = await fetch(`${API_BASE}/admin/groups`);
+                    const response = await fetch(`${API_BASE}/groups`);
                     var groups = await response.json() || [];
                     groups = groups.sort((a, b) => {
                         if (a.created_at > b.created_at) return 1;
@@ -1456,7 +1456,7 @@
 
                     let html = '';
                     for (const group of groups) {
-                        const membersResponse = await fetch(`${API_BASE}/admin/groups/${group.group_id}/members`);
+                        const membersResponse = await fetch(`${API_BASE}/groups/${group.group_id}/members`);
                         var members = await membersResponse.json() || [];
 
                         members = members.sort((a, b) => b.is_leader)
@@ -1501,7 +1501,7 @@
 
             async function loadGroups() {
                 try {
-                    const response = await fetch(`${API_BASE}/admin/groups`);
+                    const response = await fetch(`${API_BASE}/groups`);
                     var groups = await response.json() || [];
                     groups = groups.sort((a, b) => {
                         if (a.created_at > b.created_at) return 1;
@@ -1524,7 +1524,7 @@
 
                     let html = '';
                     for (const group of groups) {
-                        const membersResponse = await fetch(`${API_BASE}/admin/groups/${group.group_id}/members`);
+                        const membersResponse = await fetch(`${API_BASE}/groups/${group.group_id}/members`);
                         var members = await membersResponse.json() || [];
 
                         members = members.sort((a, b) => b.is_leader)
