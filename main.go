@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"os"
 	"staple-scheduler/auth"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -507,6 +509,44 @@ func (a *App) MarkAvailability(c *gin.Context) {
 
 	if err := c.BindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
+		return
+	}
+
+	// Verify deadline
+	reqDateString := fmt.Sprintf("%.10s", req.SlotID)
+	reqDate, _ := time.Parse("2006-01-02", reqDateString)
+	reqYearStr := strings.Split(req.SlotID, "-")[0]
+	reqYear, _ := strconv.Atoi(reqYearStr)
+	currentYear := time.Now().Year()
+
+	if reqYear < currentYear {
+		c.JSON(http.StatusForbidden, gin.H{"error": "deadline passed"})
+		return
+	}
+
+	reqQuarter := getQuarter(reqDate)
+
+	var deadlineMap = map[string]int{
+		"Q1": 12,
+		"Q2": 3,
+		"Q3": 6,
+		"Q4": 9,
+	}
+
+	deadlineDay := 1
+	deadlineMonth := deadlineMap[reqQuarter]
+	var deadlineYear = reqYear
+	if deadlineMonth == 12 {
+		deadlineYear = deadlineYear - 1
+	}
+
+	deadline, _ := time.Parse("2006-01-02", fmt.Sprintf("%d-%02d-%02d", deadlineYear, deadlineMonth, deadlineDay))
+
+	fmt.Println(deadline)
+
+	if time.Now().After(deadline) {
+		c.JSON(http.StatusForbidden, gin.H{"error": fmt.Sprintf("deadline for %s %d (%d-%02d-%02d) passed",
+			reqQuarter, reqYear, deadlineYear, deadlineMonth, deadlineDay)})
 		return
 	}
 
