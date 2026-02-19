@@ -1255,7 +1255,7 @@
                 const servesHoliday = document.getElementById('servesHoliday').checked;
 
                 try {
-                    const response = await fetch(`${API_BASE}/groups`, {
+                    const response = await fetch(`${API_BASE}/admin/groups`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({

@@ -786,7 +786,7 @@ func main() {
 
 	router.NoRoute(LoginPage)
 
-	port := os.Getenv("PORT")
+	port := os.Getenv("STAPLE_SCHEDULER_PORT")
 	if port == "" {
 		port = "8080"
 	}
