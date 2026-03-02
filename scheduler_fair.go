@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
+	"log"
 	"github.com/gin-gonic/gin"
 )
 
@@ -404,7 +404,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 
 	// Get all slots for this quarter - ORDER BY date, then morning (0) before evening (1)
 	rows, err := a.db.Query(
-		`SELECT ss.slot_id, ss.skip_slot, ss.assigned_group_id ,ss.service_day_id, sd.service_date, sd.is_special, sd.day_name, ss.slot_type
+		`SELECT ss.slot_id, ss.skip_slot, IFNULL(ss.assigned_group_id, "") ,ss.service_day_id, sd.service_date, sd.is_special, sd.day_name, ss.slot_type
 		 FROM service_slots ss 
 		 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
 		 WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? 
@@ -424,6 +424,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		var skipSlot, isSpecial bool
 
 		if err := rows.Scan(&slotID, &skipSlot, &assignedGroupID, &serviceDayID, &serviceDate, &isSpecial, &dayName, &slotType); err != nil {
+			log.Println("Skipping slot select because %v", err)
 			continue
 		}
 
