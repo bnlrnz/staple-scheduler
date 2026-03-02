@@ -617,6 +617,9 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 				return !iUsedToday // Prefer groups that haven't been used today
 			}
 
+			// HACK; this skips all other conditions
+			return eligibleGroups[i].LastSlot < eligibleGroups[j].LastSlot
+			
 			// First priority: least total services
 			if eligibleGroups[i].ServiceCount != eligibleGroups[j].ServiceCount {
 				return eligibleGroups[i].ServiceCount < eligibleGroups[j].ServiceCount
