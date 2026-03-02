@@ -337,6 +337,7 @@ type GroupInfo struct {
 	ServesSaturday  bool
 	ServesSunday    bool
 	ServesHoliday   bool
+	QuarterServiceCount int
 	ServiceCount    int
 	MorningCount    int
 	EveningCount    int
@@ -469,6 +470,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 
 		// Initialize counts to 0 (will be updated as we assign slots)
 		g.ServiceCount = 0
+		g.QuarterServiceCount = 0
 		g.MorningCount = 0
 		g.EveningCount = 0
 		g.HolidayCount = 0
@@ -541,6 +543,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			aassignedGroup := groupMap[slot["assigned_group_id"].(string)]
 			// Update the group's counts in memory
 			aassignedGroup.ServiceCount++
+			aassignedGroup.QuarterServiceCount++
 			if isSpecial {
 				aassignedGroup.HolidayCount++
 			}
@@ -643,6 +646,10 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			// HACK; this skips all other conditions
 			// return eligibleGroups[i].LastSlot < eligibleGroups[j].LastSlot
 
+			if eligibleGroups[i].QuarterServiceCount != eligibleGroups[j].QuarterServiceCount {
+        return eligibleGroups[i].QuarterServiceCount < eligibleGroups[j].QuarterServiceCount
+    	}
+
 			// First priority: least total services
 			if eligibleGroups[i].ServiceCount != eligibleGroups[j].ServiceCount {
 				return eligibleGroups[i].ServiceCount < eligibleGroups[j].ServiceCount
@@ -697,6 +704,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		if err == nil {
 			// Update the group's counts in memory
 			assignedGroup.ServiceCount++
+			assignedGroup.QuarterServiceCount++
 			if isSpecial {
 				assignedGroup.HolidayCount++
 			}
