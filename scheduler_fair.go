@@ -404,7 +404,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 
 	// Get all slots for this quarter - ORDER BY date, then morning (0) before evening (1)
 	rows, err := a.db.Query(
-		`SELECT ss.slot_id, ss.skip_slot, ss.service_day_id, sd.service_date, sd.is_special, sd.day_name, ss.slot_type
+		`SELECT ss.slot_id, ss.skip_slot, ss.assigned_group_id ,ss.service_day_id, sd.service_date, sd.is_special, sd.day_name, ss.slot_type
 		 FROM service_slots ss 
 		 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
 		 WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? 
@@ -420,16 +420,17 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	var slots []map[string]interface{}
 
 	for rows.Next() {
-		var slotID, serviceDayID, serviceDate, dayName, slotType string
+		var slotID, serviceDayID, serviceDate, dayName, slotType, assignedGroupID string
 		var skipSlot, isSpecial bool
 
-		if err := rows.Scan(&slotID, &skipSlot, &serviceDayID, &serviceDate, &isSpecial, &dayName, &slotType); err != nil {
+		if err := rows.Scan(&slotID, &skipSlot, &assignedGroupID, &serviceDayID, &serviceDate, &isSpecial, &dayName, &slotType); err != nil {
 			continue
 		}
 
 		slots = append(slots, map[string]interface{}{
 			"slot_id":        slotID,
 			"skip_slot":      skipSlot,
+			"assigned_group_id": assignedGroupID,
 			"service_day_id": serviceDayID,
 			"service_date":   serviceDate,
 			"is_special":     isSpecial,
@@ -487,10 +488,6 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	for slot_count, slot := range slots {
 		skipSlot := slot["skip_slot"].(bool)
 
-		if skipSlot {
-			continue
-		}
-
 		slotID := slot["slot_id"].(string)
 
 		serviceDate := slot["service_date"].(string)
@@ -499,6 +496,27 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 
 		isSpecial := slot["is_special"].(bool)
 		slotType := slot["slot_type"].(string) // morning or evening
+
+		if skipSlot {
+			//TODO: prepare dataset with the hard assigned slot
+			aassignedGroup := groupMap[slot["assigned_group_id"].(string)]
+			// Update the group's counts in memory
+			aassignedGroup.ServiceCount++
+			if isSpecial {
+				aassignedGroup.HolidayCount++
+			}
+			if slotType == "morning" {
+				aassignedGroup.MorningCount++
+			}
+			if slotType == "evening" {
+				aassignedGroup.EveningCount++
+			}
+			aassignedGroup.LastServiceDate, _ = time.Parse("2006-01-02", serviceDate)
+			aassignedGroup.LastSlot = slot_count + 1 // starting at 0 would confuse
+			aassignedGroup.CurrentDateUse++          // Mark that this group is used on this date
+
+			continue
+		}
 
 		// Reset CurrentDateUse when we move to a new date
 		if serviceDate != lastAssignedDate {
@@ -618,7 +636,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			}
 
 			// HACK; this skips all other conditions
-			return eligibleGroups[i].LastSlot < eligibleGroups[j].LastSlot
+			// return eligibleGroups[i].LastSlot < eligibleGroups[j].LastSlot
 			
 			// First priority: least total services
 			if eligibleGroups[i].ServiceCount != eligibleGroups[j].ServiceCount {
