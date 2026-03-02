@@ -72,11 +72,11 @@ func (a *App) GetScheduleDetails(c *gin.Context) {
 
 	rows, err := a.db.Query(
 		`SELECT ss.slot_id, ss.slot_type, ss.skip_slot, ss.problems, sd.service_date, sd.day_name, sd.is_special, sd.special_name, ss.assigned_group_id, COALESCE(g.group_name, 'unassigned') as group_name 
-		 FROM service_slots ss 
-		 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
-		 LEFT JOIN groups g ON ss.assigned_group_id = g.group_id 
-		 WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? 
-		 ORDER BY sd.service_date, CASE WHEN ss.slot_type = 'morning' THEN 0 ELSE 1 END`,
+		FROM service_slots ss 
+		JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
+		LEFT JOIN groups g ON ss.assigned_group_id = g.group_id 
+		WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? 
+		ORDER BY sd.service_date, CASE WHEN ss.slot_type = 'morning' THEN 0 ELSE 1 END`,
 		quarter, year,
 	)
 
@@ -177,9 +177,9 @@ func (a *App) getScheduleStatsInternal(quarter string, year string) (map[string]
 	var totalSlots, assignedSlots int
 	a.db.QueryRow(
 		`SELECT COUNT(ss.slot_id), COUNT(CASE WHEN ss.assigned_group_id IS NOT NULL THEN 1 END) 
-		 FROM service_slots ss 
-		 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
-		 WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? AND ss.skip_slot == FALSE`,
+		FROM service_slots ss 
+		JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
+		WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? AND ss.skip_slot == FALSE`,
 		quarter, year,
 	).Scan(&totalSlots, &assignedSlots)
 
@@ -190,12 +190,12 @@ func (a *App) getScheduleStatsInternal(quarter string, year string) (map[string]
 	// Services per group
 	rows, err := a.db.Query(
 		`SELECT g.group_name, COUNT(ss.slot_id) as count, g.created_at, COUNT(CASE WHEN ss.slot_type == "morning" then 1 ELSE null END) AS mornings_per_group, COUNT(CASE WHEN ss.slot_type == "evening" then 1 ELSE null END) AS evenings_per_group
-		 FROM groups g 
-		 LEFT JOIN service_slots ss ON g.group_id = ss.assigned_group_id 
-		 LEFT JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
-		 WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? 
-		 GROUP BY g.group_id, g.group_name 
-		 ORDER BY g.created_at DESC`,
+		FROM groups g 
+		LEFT JOIN service_slots ss ON g.group_id = ss.assigned_group_id 
+		LEFT JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
+		WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? 
+		GROUP BY g.group_id, g.group_name 
+		ORDER BY g.created_at DESC`,
 		quarter, year,
 	)
 
@@ -230,12 +230,12 @@ func (a *App) getScheduleStatsInternal(quarter string, year string) (map[string]
 	// Holidays per group
 	holidayRows, err := a.db.Query(
 		`SELECT g.group_name, COUNT(ss.slot_id) as count 
-		 FROM groups g 
-		 LEFT JOIN service_slots ss ON g.group_id = ss.assigned_group_id 
-		 LEFT JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
-		 WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? AND sd.is_special = 1 
-		 GROUP BY g.group_id, g.group_name 
-		 ORDER BY count DESC`,
+		FROM groups g 
+		LEFT JOIN service_slots ss ON g.group_id = ss.assigned_group_id 
+		LEFT JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
+		WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? AND sd.is_special = 1 
+		GROUP BY g.group_id, g.group_name 
+		ORDER BY count DESC`,
 		quarter, year,
 	)
 
@@ -358,10 +358,10 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	// Clear existing assignments for this quarter
 	_, err := a.db.Exec(
 		`UPDATE service_slots SET assigned_group_id = NULL 
-		 WHERE service_day_id IN (
+		WHERE service_day_id IN (
 		 	SELECT service_day_id FROM service_days 
 		 	WHERE quarter = ? AND strftime('%Y', service_date) = ? AND skip_slot = FALSE
-		 )`,
+		)`,
 		quarter, yearStr,
 	)
 
@@ -373,10 +373,10 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	prev_quarter, prev_year := getQuarterBefore(quarter, year)
 	prev_slots_rows, err := a.db.Query(
 		`SELECT ss.slot_id, ss.assigned_group_id, sd.service_date
-		 FROM service_slots ss 
-		 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
-		 WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? 
-		 ORDER BY sd.service_date, CASE WHEN ss.slot_type = 'morning' THEN 0 ELSE 1 END`,
+		FROM service_slots ss 
+		JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
+		WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? 
+		ORDER BY sd.service_date, CASE WHEN ss.slot_type = 'morning' THEN 0 ELSE 1 END`,
 		prev_quarter, fmt.Sprintf("%d", prev_year),
 	)
 
@@ -405,10 +405,10 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	// Get all slots for this quarter - ORDER BY date, then morning (0) before evening (1)
 	rows, err := a.db.Query(
 		`SELECT ss.slot_id, ss.skip_slot, IFNULL(ss.assigned_group_id, "") ,ss.service_day_id, sd.service_date, sd.is_special, sd.day_name, ss.slot_type
-		 FROM service_slots ss 
-		 JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
-		 WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? 
-		 ORDER BY sd.service_date, CASE WHEN ss.slot_type = 'morning' THEN 0 ELSE 1 END`,
+		FROM service_slots ss 
+		JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
+		WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? 
+		ORDER BY sd.service_date, CASE WHEN ss.slot_type = 'morning' THEN 0 ELSE 1 END`,
 		quarter, yearStr,
 	)
 
@@ -448,8 +448,8 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	// Get all groups with their constraints and current load
 	groupRows, err := a.db.Query(
 		`SELECT group_id, group_name, serves_saturday, serves_sunday, serves_holiday
-		 FROM groups 
-		 ORDER BY created_at`,
+		FROM groups 
+		ORDER BY created_at`,
 	)
 
 	if err != nil {
@@ -482,6 +482,44 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	if len(groups) == 0 {
 		problems = append(problems, "No groups found")
 		return problems, nil
+	}
+
+
+	prev_stats, err := a.getScheduleStatsInternal(fmt.Sprintf("%d", prev_year), prev_quarter)
+
+	// Resort groups so that the last used one do not get choosen first
+	num_of_groups := len(groups)
+
+	if len(prev_slots) >= num_of_groups {
+		last_prev_slots := prev_slots[len(prev_slots)-num_of_groups:]
+		for i := range last_prev_slots {
+			s := last_prev_slots[i]
+			if groups[0].ID == s["prev_assigned_group_id"] {
+				shiftEnd(groups, 0)
+			}
+		}
+	}
+	// Initialize counts from previous quarter once
+	if services_per_group, ok := prev_stats["services_per_group"]; ok {
+    for id, cnt := range services_per_group.(map[string]int) {
+      if g, ok := groupMap[id]; ok {
+        g.ServiceCount = cnt
+      }
+    }
+	}
+	if mornings_per_group, ok := prev_stats["mornings_per_group"]; ok {
+    for id, cnt := range mornings_per_group.(map[string]int) {
+      if g, ok := groupMap[id]; ok {
+        g.MorningCount = cnt
+      }
+    }
+	}
+	if evenings_per_group, ok := prev_stats["evenings_per_group"]; ok {
+    for id, cnt := range evenings_per_group.(map[string]int) {
+      if g, ok := groupMap[id]; ok {
+        g.EveningCount = cnt
+      }
+    }
 	}
 
 	// Assign slots using fair distribution
@@ -529,22 +567,6 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 
 		// Find eligible groups
 		var eligibleGroups []*GroupInfo
-
-		prev_stats, err := a.getScheduleStatsInternal(fmt.Sprintf("%d", prev_year), prev_quarter)
-
-		// Resort groups so that the last used one do not get choosen first
-		num_of_groups := len(groups)
-
-		if len(prev_slots) >= num_of_groups {
-			last_prev_slots := prev_slots[len(prev_slots)-num_of_groups:]
-			for i := range last_prev_slots {
-				s := last_prev_slots[i]
-				if groups[0].ID == s["prev_assigned_group_id"] {
-					shiftEnd(groups, 0)
-				}
-			}
-		}
-
 		for i := range groups {
 			g := &groups[i]
 
@@ -570,10 +592,10 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			var availableMembers int
 			a.db.QueryRow(
 				`SELECT COUNT(*) FROM members m
-				 WHERE m.group_id = ? AND m.member_id NOT IN (
-				   SELECT DISTINCT ma.member_id FROM member_availability ma
-				   WHERE ma.slot_id = ? AND ma.availability_status = 'unavailable'
-				 )`,
+				WHERE m.group_id = ? AND m.member_id NOT IN (
+				  SELECT DISTINCT ma.member_id FROM member_availability ma
+				  WHERE ma.slot_id = ? AND ma.availability_status = 'unavailable'
+				)`,
 				g.ID, slotID,
 			).Scan(&availableMembers)
 
@@ -585,17 +607,17 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			var leaders int
 			a.db.QueryRow(
 				`SELECT COUNT(*) FROM members m
-				 WHERE m.group_id = ? AND m.is_leader`,
+				WHERE m.group_id = ? AND m.is_leader`,
 				g.ID, slotID,
 			).Scan(&leaders)
 
 			var availableLeaders int
 			a.db.QueryRow(
 				`SELECT COUNT(*) FROM members m
-				 WHERE m.group_id = ? AND m.is_leader AND m.member_id NOT IN (
-				   SELECT DISTINCT ma.member_id FROM member_availability ma
-				   WHERE ma.slot_id = ? AND ma.availability_status = 'unavailable'
-				 )`,
+				WHERE m.group_id = ? AND m.is_leader AND m.member_id NOT IN (
+				  SELECT DISTINCT ma.member_id FROM member_availability ma
+				  WHERE ma.slot_id = ? AND ma.availability_status = 'unavailable'
+				)`,
 				g.ID, slotID,
 			).Scan(&availableLeaders)
 
@@ -604,24 +626,6 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 				continue
 			}
 
-			// if we have former services, add them directly so the fairness algorithm will prioritize groups with less services
-			if services_per_group, ok := prev_stats["services_per_group"]; ok {
-				if groupCount, ok := services_per_group.(map[string]int)[g.ID]; ok {
-					g.ServiceCount = groupCount
-				}
-			}
-
-			if mornings_per_group, ok := prev_stats["mornings_per_group"]; ok {
-				if groupCount, ok := mornings_per_group.(map[string]int)[g.ID]; ok {
-					g.MorningCount = groupCount
-				}
-			}
-
-			if evenings_per_group, ok := prev_stats["evenings_per_group"]; ok {
-				if groupCount, ok := evenings_per_group.(map[string]int)[g.ID]; ok {
-					g.EveningCount = groupCount
-				}
-			}
 
 			eligibleGroups = append(eligibleGroups, g)
 		}
@@ -637,8 +641,8 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			}
 
 			// HACK; this skips all other conditions
-			return eligibleGroups[i].LastSlot < eligibleGroups[j].LastSlot
-			
+			// return eligibleGroups[i].LastSlot < eligibleGroups[j].LastSlot
+
 			// First priority: least total services
 			if eligibleGroups[i].ServiceCount != eligibleGroups[j].ServiceCount {
 				return eligibleGroups[i].ServiceCount < eligibleGroups[j].ServiceCount
