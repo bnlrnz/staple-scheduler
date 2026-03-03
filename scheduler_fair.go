@@ -575,6 +575,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 
 			// Check if group can serve holidays
 			if isSpecial && !g.ServesHoliday {
+				problems = append(problems, fmt.Sprintf("%s %s: Group %s does not serve holidays", serviceDateShort, slotType, g.Name))
 				continue
 			}
 
@@ -582,10 +583,12 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			dayOfWeek := parsedDate.Weekday()
 
 			if dayOfWeek == time.Saturday && !g.ServesSaturday {
+				problems = append(problems, fmt.Sprintf("%s %s: Group %s does not serve saturdays", serviceDateShort, slotType, g.Name))
 				continue
 			}
 
 			if dayOfWeek == time.Sunday && !g.ServesSunday {
+				problems = append(problems, fmt.Sprintf("%s %s: Group %s does not serve sundays", serviceDateShort, slotType, g.Name))
 				continue
 			}
 
@@ -685,7 +688,14 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			return eligibleGroups[i].LastSlot < eligibleGroups[j].LastSlot
 		})
 
-		fmt.Printf("%v\n\n", eligibleGroups)
+		//fmt.Printf("%v\n\n", eligibleGroups)
+
+		fmt.Printf("Slot %s %s eligible:\n", serviceDateShort, slotType)
+		for _, g := range eligibleGroups {
+    	fmt.Printf("  %s: QS=%d S=%d holiday=%v sat=%v sun=%v\n",
+        g.Name, g.QuarterServiceCount, g.ServiceCount,
+        g.ServesHoliday, g.ServesSaturday, g.ServesSunday)
+		}
 
 		if len(eligibleGroups) == 0 {
 			problems = append(problems, fmt.Sprintf("%s %s: No eligible groups", serviceDateShort, slotType))
