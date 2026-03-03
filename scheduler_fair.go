@@ -465,11 +465,11 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	}
 	defer groupRows.Close()
 
-	var groups []GroupInfo
+	var groups []*GroupInfo
 	groupMap := make(map[string]*GroupInfo)
 
 	for groupRows.Next() {
-		var g GroupInfo
+    g := &GroupInfo{}
 
 		if err := groupRows.Scan(&g.ID, &g.Name, &g.ServesSaturday, &g.ServesSunday, &g.ServesHoliday); err != nil {
 			continue
@@ -485,7 +485,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		g.CurrentDateUse = 0
 
 		groups = append(groups, g)
-		groupMap[g.ID] = &groups[len(groups)-1]
+    groupMap[g.ID] = g
 	}
 
 	if len(groups) == 0 {
@@ -545,7 +545,6 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		slotType := slot["slot_type"].(string) // morning or evening
 
 		if skipSlot {
-			fmt.Println("Skipping Slot")
 			aassignedGroup := groupMap[slot["assigned_group_id"].(string)]
 			// Update the group's counts in memory
 			aassignedGroup.ServiceCount++
@@ -568,17 +567,15 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 
 		// Reset CurrentDateUse when we move to a new date
 		if serviceDate != lastAssignedDate {
-			for i := range groups {
-				groups[i].CurrentDateUse = 0
+			for _, g := range groups {
+				g.CurrentDateUse = 0
 			}
 			lastAssignedDate = serviceDate
 		}
 
 		// Find eligible groups
 		var eligibleGroups []*GroupInfo
-		for i := range groups {
-			g := &groups[i]
-
+		for _, g := range groups {
 			// Check if group can serve holidays
 			if isSpecial && !g.ServesHoliday {
 				problems = append(problems, fmt.Sprintf("%s %s: Group %s does not serve holidays", serviceDateShort, slotType, g.Name))
