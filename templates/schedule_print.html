@@ -185,7 +185,7 @@
                 }
 
                 // Fetch groups
-                const groupsResponse = await fetch('/admin/groups');
+                const groupsResponse = await fetch('/groups');
                 if (!groupsResponse.ok) {
                     throw new Error('Failed to load groups');
                 }
@@ -193,7 +193,7 @@
 
                 // fetch all group members (adjust URL to your API)                
                 for (const group of groups) {
-                    const membersResponse = await fetch(`/admin/groups/${group.group_id}/members`);
+                    const membersResponse = await fetch(`/groups/${group.group_id}/members`);
                     if (!membersResponse.ok) throw new Error('Failed to load group members');
                     members = await membersResponse.json() || [];
                     members = members.sort((a, b) => { return (a['is_leader'] === b['is_leader']) ? 0 : a['is_leader'] ? -1 : 1; })
