@@ -361,7 +361,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		`UPDATE service_slots SET assigned_group_id = NULL 
 		WHERE service_day_id IN (
 		 	SELECT service_day_id FROM service_days 
-		 	WHERE quarter = ? AND strftime('%Y', service_date) = ? AND skip_slot = FALSE
+		 	WHERE quarter = ? AND strftime('%Y', service_date) = ? AND service_slots.skip_slot = FALSE
 		)`,
 		quarter, yearStr,
 	)
@@ -423,10 +423,17 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	for rows.Next() {
 		var slotID, serviceDayID, serviceDate, dayName, slotType, assignedGroupID string
 		var skipSlot, isSpecial bool
+		var skipSlotInt int
 
-		if err := rows.Scan(&slotID, &skipSlot, &assignedGroupID, &serviceDayID, &serviceDate, &isSpecial, &dayName, &slotType); err != nil {
+		if err := rows.Scan(&slotID, &skipSlotInt, &assignedGroupID, &serviceDayID, &serviceDate, &isSpecial, &dayName, &slotType); err != nil {
 			log.Println("Skipping slot select because %v", err)
 			continue
+		}
+
+		if skipSlotInt == 0 {
+			skipSlot = false
+		}else{
+			skipSlot = true
 		}
 
 		slots = append(slots, map[string]interface{}{
