@@ -493,7 +493,6 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		return problems, nil
 	}
 
-
 	prev_stats, err := a.getScheduleStatsInternal(fmt.Sprintf("%d", prev_year), prev_quarter)
 
 	// Resort groups so that the last used one do not get choosen first
@@ -546,7 +545,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		slotType := slot["slot_type"].(string) // morning or evening
 
 		if skipSlot {
-			//TODO: prepare dataset with the hard assigned slot
+			fmt.Println("Skipping Slot")
 			aassignedGroup := groupMap[slot["assigned_group_id"].(string)]
 			// Update the group's counts in memory
 			aassignedGroup.ServiceCount++
