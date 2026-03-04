@@ -737,10 +737,15 @@
                         style="background: #667eea; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; margin-top: 22px;">
                         🚀 Plan generieren
                     </button>
-
+                    <!--
                     <button onclick="loadScheduleDetails()"
                         style="background: #6c757d; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; margin-top: 22px;">
                         📋 Plan anzeigen
+                    </button>
+                    -->
+                    <button onclick="openPrintableSchedule()"
+                        style="background: #6c757d; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; margin-top: 22px;">
+                        🖨️ Druckvorschau
                     </button>
                 </div>
             </div>
@@ -763,9 +768,11 @@
 
             <!-- Schedule Table -->
             <div id="scheduleTableContainer" style="display: none;">
+                <!--
                 <button onclick="openPrintableSchedule()">
                     🖨️ Druckvorschau
                 </button>
+                -->
                 <h3>Stalldienstplan für <span id="scheduleQuarterLabel"></span></h3>
                 <div style="overflow-x: auto; padding-top: 8px;">
                     <table style="width: 100%; border-collapse: collapse; font-size: 14px; table-layout: auto;">

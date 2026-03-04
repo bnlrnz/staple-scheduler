@@ -774,8 +774,8 @@
                 };
 
                 // Get current quarter
-                function getCurrentQuarter() {
-                    const month = new Date().getMonth() + 1;
+                function getNextQuarter() {
+                    const month = new Date().getMonth() + 4;
                     if (month >= 1 && month <= 3) return 'Q2';
                     if (month >= 4 && month <= 6) return 'Q3';
                     if (month >= 7 && month <= 9) return 'Q4';
@@ -791,20 +791,11 @@
                     }
                 }
 
-                // Calculate deadline year for a quarter
-                function getDeadlineYear(quarter, quarterYear) {
-                    if (quarter === 'Q1') {
-                        return quarterYear - 1;
-                    } else {
-                        return quarterYear;
-                    }
-                }
-
                 window.onload = () => {
                     loadGroupsMinimal();
 
                     const year  = new Date().getFullYear();
-                    const nextQuarter = getCurrentQuarter();
+                    const nextQuarter = getNextQuarter();
 
                     const config = quarterConfig[nextQuarter];
                     const deadlineYear = getDeadlineYear(nextQuarter, year);
