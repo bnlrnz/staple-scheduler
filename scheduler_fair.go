@@ -647,6 +647,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			// at least one member missing that slot -> last resort
 			if membersTotal != availableMembers {
 				lastResortGroups = append(lastResortGroups, g)
+				continue
 			}
 
 			eligibleGroups = append(eligibleGroups, g)
