@@ -575,6 +575,8 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 
 		// Find eligible groups
 		var eligibleGroups []*GroupInfo
+		var lastResortGroups []*GroupInfo
+
 		for _, g := range groups {
 			// Check if group can serve holidays
 			if isSpecial && !g.ServesHoliday {
@@ -608,6 +610,13 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 				g.ID, slotID,
 			).Scan(&availableMembers)
 
+			var membersTotal int
+			a.db.QueryRow(
+				`SELECT COUNT(*) FROM members m
+				WHERE m.group_id = ?`,
+				g.ID,
+			).Scan(&membersTotal)
+
 			if availableMembers == 0 {
 				problems = append(problems, fmt.Sprintf("%s %s: Group %s has no available members", serviceDateShort, slotType, g.Name))
 				continue
@@ -617,7 +626,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			a.db.QueryRow(
 				`SELECT COUNT(*) FROM members m
 				WHERE m.group_id = ? AND m.is_leader`,
-				g.ID, slotID,
+				g.ID,
 			).Scan(&leaders)
 
 			var availableLeaders int
@@ -635,80 +644,94 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 				continue
 			}
 
+			// at least one member missing that slot -> last resort
+			if membersTotal != availableMembers {
+				lastResortGroups = append(lastResortGroups, g)
+			}
 
 			eligibleGroups = append(eligibleGroups, g)
 		}
 
-		// Sort by fairness: least services, then least holidays, then longest since service
-		sort.Slice(eligibleGroups, func(i, j int) bool {
-			// Priority 0: Don't assign same group twice on same day (unless only option)
-			iUsedToday := eligibleGroups[i].CurrentDateUse > 0
-			jUsedToday := eligibleGroups[j].CurrentDateUse > 0
+		groupSorter := func(i, j int) bool {
 
-			if iUsedToday != jUsedToday {
-				return !iUsedToday // Prefer groups that haven't been used today
-			}
+		// Priority 0: Don't assign same group twice on same day (unless only option)
+		iUsedToday := eligibleGroups[i].CurrentDateUse > 0
+		jUsedToday := eligibleGroups[j].CurrentDateUse > 0
 
-			// HACK; this skips all other conditions
-			// return eligibleGroups[i].LastSlot < eligibleGroups[j].LastSlot
-
-			if eligibleGroups[i].QuarterServiceCount != eligibleGroups[j].QuarterServiceCount {
-        return eligibleGroups[i].QuarterServiceCount < eligibleGroups[j].QuarterServiceCount
-    	}
-
-			// First priority: least total services
-			if eligibleGroups[i].ServiceCount != eligibleGroups[j].ServiceCount {
-				return eligibleGroups[i].ServiceCount < eligibleGroups[j].ServiceCount
-			}
-
-			// Second priority: for holidays, least holiday assignments
-			if isSpecial && eligibleGroups[i].HolidayCount != eligibleGroups[j].HolidayCount {
-				return eligibleGroups[i].HolidayCount < eligibleGroups[j].HolidayCount
-			}
-
-			// if slotType == "evening" && eligibleGroups[i].EveningCount != eligibleGroups[j].EveningCount {
-			// 	return eligibleGroups[i].EveningCount < eligibleGroups[j].EveningCount
-			// }
-
-			// if slotType == "morning" && eligibleGroups[i].MorningCount != eligibleGroups[j].MorningCount {
-			// 	return eligibleGroups[i].MorningCount < eligibleGroups[j].MorningCount
-			// }
-
-			// Third priority: longest time gap since last service (prefer groups that haven't served recently)
-			// If a group has never served (LastServiceDate is zero), it should come first
-			iLastService := eligibleGroups[i].LastServiceDate
-			jLastService := eligibleGroups[j].LastServiceDate
-
-			// If one has never served, prefer that one
-			if iLastService.IsZero() && !jLastService.IsZero() {
-				return true
-			}
-			if !iLastService.IsZero() && jLastService.IsZero() {
-				return false
-			}
-
-			// Both have served or both haven't - compare slots (higher is better = longer gap)
-			return eligibleGroups[i].LastSlot < eligibleGroups[j].LastSlot
-		})
-
-		//fmt.Printf("%v\n\n", eligibleGroups)
-
-		fmt.Printf("Slot %s %s eligible:\n", serviceDateShort, slotType)
-		for _, g := range eligibleGroups {
-    	fmt.Printf("  %s: QS=%d S=%d holiday=%v sat=%v sun=%v\n",
-        g.Name, g.QuarterServiceCount, g.ServiceCount,
-        g.ServesHoliday, g.ServesSaturday, g.ServesSunday)
+		if iUsedToday != jUsedToday {
+			return !iUsedToday // Prefer groups that haven't been used today
 		}
 
-		if len(eligibleGroups) == 0 {
-			problems = append(problems, fmt.Sprintf("%s %s: No eligible groups", serviceDateShort, slotType))
+		// HACK; this skips all other conditions
+		// return eligibleGroups[i].LastSlot < eligibleGroups[j].LastSlot
+
+		if eligibleGroups[i].QuarterServiceCount != eligibleGroups[j].QuarterServiceCount {
+      return eligibleGroups[i].QuarterServiceCount < eligibleGroups[j].QuarterServiceCount
+    }
+
+		// First priority: least total services
+		if eligibleGroups[i].ServiceCount != eligibleGroups[j].ServiceCount {
+			return eligibleGroups[i].ServiceCount < eligibleGroups[j].ServiceCount
+		}
+
+		// Second priority: for holidays, least holiday assignments
+		if isSpecial && eligibleGroups[i].HolidayCount != eligibleGroups[j].HolidayCount {
+			return eligibleGroups[i].HolidayCount < eligibleGroups[j].HolidayCount
+		}
+
+		// if slotType == "evening" && eligibleGroups[i].EveningCount != eligibleGroups[j].EveningCount {
+		// 	return eligibleGroups[i].EveningCount < eligibleGroups[j].EveningCount
+		// }
+
+		// if slotType == "morning" && eligibleGroups[i].MorningCount != eligibleGroups[j].MorningCount {
+		// 	return eligibleGroups[i].MorningCount < eligibleGroups[j].MorningCount
+		// }
+
+		// Third priority: longest time gap since last service (prefer groups that haven't served recently)
+		// If a group has never served (LastServiceDate is zero), it should come first
+		iLastService := eligibleGroups[i].LastServiceDate
+		jLastService := eligibleGroups[j].LastServiceDate
+
+		// If one has never served, prefer that one
+		if iLastService.IsZero() && !jLastService.IsZero() {
+			return true
+		}
+		if !iLastService.IsZero() && jLastService.IsZero() {
+			return false
+		}
+
+		// Both have served or both haven't - compare slots (higher is better = longer gap)
+		return eligibleGroups[i].LastSlot < eligibleGroups[j].LastSlot
+	}
+
+		// Sort by fairness: least services, then least holidays, then longest since service
+		sort.Slice(eligibleGroups, groupSorter)
+		sort.Slice(lastResortGroups, groupSorter)
+
+		// fmt.Printf("Slot %s %s eligible:\n", serviceDateShort, slotType)
+		// for _, g := range eligibleGroups {
+  	//   	fmt.Printf("  %s: QS=%d S=%d holiday=%v sat=%v sun=%v\n",
+  	//       g.Name, g.QuarterServiceCount, g.ServiceCount,
+  	//       g.ServesHoliday, g.ServesSaturday, g.ServesSunday)
+		// }
+
+		if len(eligibleGroups) == 0 && len(lastResortGroups) == 0 {
+			problems = append(problems, fmt.Sprintf("%s %s: No eligible or last resort groups", serviceDateShort, slotType))
 			// TODO: this is kinda hacky, we should have some way of representing a unsassigned slot
 			a.db.Exec("UPDATE service_slots SET assigned_group_id = NULL, problems = ? WHERE slot_id = ?", strings.Join(problems, ";"), slotID)
 			continue
 		}
 
+
+		var assignedGroup *GroupInfo
+
 		// Assign to least-loaded group
-		assignedGroup := eligibleGroups[0]
+		if len(eligibleGroups) == 0 {
+			assignedGroup = lastResortGroups[0]
+			problems = append(problems, fmt.Sprintf("%s %s: Last Resort Group chosen for this slot - at least one member not available", serviceDateShort, slotType))
+		}else{
+			assignedGroup = eligibleGroups[0]
+		}
 		_, err = a.db.Exec(
 			"UPDATE service_slots SET assigned_group_id = ?, problems = NULL WHERE slot_id = ?", // also delete any problems
 			assignedGroup.ID, slotID,
