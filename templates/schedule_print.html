@@ -152,6 +152,8 @@
             <thead>
                 <tr>
                     <th style="width: 20%;">Datum</th>
+                    <th>M</th>
+                    <th>A</th>
                     <th style="width: 40%;">Morgens</th>
                     <th style="width: 40%;">Abends</th>
                 </tr>
@@ -275,12 +277,26 @@
                     }
                 }
 
+                let morningGroupShort = null;
+                if (morningGroup) {
+                    morningGroupShort = morningGroup.group_name.replace("Gruppe ", "");
+                }else{
+                    morningGroupShort = "-";
+                }
+
                 let eveningGroup = null;
                 if (dayData.evening && dayData.evening.assigned_group_id) {
                     const group = groups.find(g => g.group_id === dayData.evening.assigned_group_id);
                     if (group) {
                         eveningGroup = group;
                     }
+                }
+
+                let eveningGroupShort = null;
+                if (eveningGroup) {
+                    eveningGroupShort = eveningGroup.group_name.replace("Gruppe ", "");
+                }else{
+                    eveningGroupShort = "-";
                 }
 
                 if (dayData.isSpecial && dayData.specialName) {
@@ -290,6 +306,8 @@
                 const row = document.createElement('tr');
                 row.innerHTML = `
     <td>${formattedDate}</td>
+    <td>${morningGroupShort}</td>
+    <td>${eveningGroupShort}</td>
     <td>
         <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;">
             <span>${morningGroup ? morningGroup.group_name : "-"}</span>
