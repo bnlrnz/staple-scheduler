@@ -775,7 +775,7 @@
 
                 // Get current quarter
                 function getNextQuarter() {
-                    const month = new Date().getMonth() + 4;
+                    const month = new Date().getMonth() + 1;
                     if (month >= 1 && month <= 3) return 'Q2';
                     if (month >= 4 && month <= 6) return 'Q3';
                     if (month >= 7 && month <= 9) return 'Q4';
