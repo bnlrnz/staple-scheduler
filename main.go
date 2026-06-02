@@ -56,6 +56,7 @@ type ServiceSlot struct {
 	ServiceDayID    string         `json:"service_day_id"`
 	SlotType        string         `json:"slot_type"`
 	SlotName        string         `json:"slot_name"`
+	Problems        string         `json:"problems"`
 	AssignedGroupID sql.NullString `json:"assigned_group_id,omitempty"`
 }
 

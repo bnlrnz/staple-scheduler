@@ -3,12 +3,13 @@ package main
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"net/http"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
-	"log"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -332,19 +333,19 @@ func (a *App) ManuallySkipSlot(c *gin.Context) {
 }
 
 type GroupInfo struct {
-	ID              string
-	Name            string
-	ServesSaturday  bool
-	ServesSunday    bool
-	ServesHoliday   bool
+	ID                  string
+	Name                string
+	ServesSaturday      bool
+	ServesSunday        bool
+	ServesHoliday       bool
 	QuarterServiceCount int
-	ServiceCount    int
-	MorningCount    int
-	EveningCount    int
-	HolidayCount    int
-	LastServiceDate time.Time
-	LastSlot        int
-	CurrentDateUse  int // How many slots on current date (0 or 1)
+	ServiceCount        int
+	MorningCount        int
+	EveningCount        int
+	HolidayCount        int
+	LastServiceDate     time.Time
+	LastSlot            int
+	CurrentDateUse      int // How many slots on current date (0 or 1)
 }
 
 func (g GroupInfo) String() string {
@@ -418,7 +419,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	}
 	defer rows.Close()
 
-	var slots []map[string]interface{}
+	var slots []map[string]any
 
 	for rows.Next() {
 		var slotID, serviceDayID, serviceDate, dayName, slotType, assignedGroupID string
@@ -426,25 +427,25 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		var skipSlotInt int
 
 		if err := rows.Scan(&slotID, &skipSlotInt, &assignedGroupID, &serviceDayID, &serviceDate, &isSpecial, &dayName, &slotType); err != nil {
-			log.Println("Skipping slot select because %v", err)
+			log.Printf("Skipping slot select because %v\n", err)
 			continue
 		}
 
 		if skipSlotInt == 0 {
 			skipSlot = false
-		}else{
+		} else {
 			skipSlot = true
 		}
 
-		slots = append(slots, map[string]interface{}{
-			"slot_id":        slotID,
-			"skip_slot":      skipSlot,
+		slots = append(slots, map[string]any{
+			"slot_id":           slotID,
+			"skip_slot":         skipSlot,
 			"assigned_group_id": assignedGroupID,
-			"service_day_id": serviceDayID,
-			"service_date":   serviceDate,
-			"is_special":     isSpecial,
-			"day_name":       dayName,
-			"slot_type":      slotType,
+			"service_day_id":    serviceDayID,
+			"service_date":      serviceDate,
+			"is_special":        isSpecial,
+			"day_name":          dayName,
+			"slot_type":         slotType,
 		})
 	}
 
@@ -469,7 +470,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	groupMap := make(map[string]*GroupInfo)
 
 	for groupRows.Next() {
-    g := &GroupInfo{}
+		g := &GroupInfo{}
 
 		if err := groupRows.Scan(&g.ID, &g.Name, &g.ServesSaturday, &g.ServesSunday, &g.ServesHoliday); err != nil {
 			continue
@@ -483,9 +484,10 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		g.HolidayCount = 0
 		g.LastServiceDate = time.Time{}
 		g.CurrentDateUse = 0
+		g.LastSlot = 0
 
 		groups = append(groups, g)
-    groupMap[g.ID] = g
+		groupMap[g.ID] = g
 	}
 
 	if len(groups) == 0 {
@@ -509,30 +511,31 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 	}
 	// Initialize counts from previous quarter once
 	if services_per_group, ok := prev_stats["services_per_group"]; ok {
-    for id, cnt := range services_per_group.(map[string]int) {
-      if g, ok := groupMap[id]; ok {
-        g.ServiceCount = cnt
-      }
-    }
+		for id, cnt := range services_per_group.(map[string]int) {
+			if g, ok := groupMap[id]; ok {
+				g.ServiceCount = cnt
+			}
+		}
 	}
 	if mornings_per_group, ok := prev_stats["mornings_per_group"]; ok {
-    for id, cnt := range mornings_per_group.(map[string]int) {
-      if g, ok := groupMap[id]; ok {
-        g.MorningCount = cnt
-      }
-    }
+		for id, cnt := range mornings_per_group.(map[string]int) {
+			if g, ok := groupMap[id]; ok {
+				g.MorningCount = cnt
+			}
+		}
 	}
 	if evenings_per_group, ok := prev_stats["evenings_per_group"]; ok {
-    for id, cnt := range evenings_per_group.(map[string]int) {
-      if g, ok := groupMap[id]; ok {
-        g.EveningCount = cnt
-      }
-    }
+		for id, cnt := range evenings_per_group.(map[string]int) {
+			if g, ok := groupMap[id]; ok {
+				g.EveningCount = cnt
+			}
+		}
 	}
 
 	// Assign slots using fair distribution
 	var lastAssignedDate string
 	for slot_count, slot := range slots {
+		var problemsPerSlot []string
 		skipSlot := slot["skip_slot"].(bool)
 
 		slotID := slot["slot_id"].(string)
@@ -580,7 +583,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		for _, g := range groups {
 			// Check if group can serve holidays
 			if isSpecial && !g.ServesHoliday {
-				problems = append(problems, fmt.Sprintf("%s %s: Group %s does not serve holidays", serviceDateShort, slotType, g.Name))
+				problemsPerSlot = append(problemsPerSlot, fmt.Sprintf("%s %s: Group %s does not serve holidays", serviceDateShort, slotType, g.Name))
 				continue
 			}
 
@@ -588,12 +591,12 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			dayOfWeek := parsedDate.Weekday()
 
 			if dayOfWeek == time.Saturday && !g.ServesSaturday {
-				problems = append(problems, fmt.Sprintf("%s %s: Group %s does not serve saturdays", serviceDateShort, slotType, g.Name))
+				problemsPerSlot = append(problemsPerSlot, fmt.Sprintf("%s %s: Group %s does not serve saturdays", serviceDateShort, slotType, g.Name))
 				continue
 			}
 
 			if dayOfWeek == time.Sunday && !g.ServesSunday {
-				problems = append(problems, fmt.Sprintf("%s %s: Group %s does not serve sundays", serviceDateShort, slotType, g.Name))
+				problemsPerSlot = append(problemsPerSlot, fmt.Sprintf("%s %s: Group %s does not serve sundays", serviceDateShort, slotType, g.Name))
 				continue
 			}
 
@@ -618,7 +621,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			).Scan(&membersTotal)
 
 			if availableMembers == 0 {
-				problems = append(problems, fmt.Sprintf("%s %s: Group %s has no available members", serviceDateShort, slotType, g.Name))
+				problemsPerSlot = append(problemsPerSlot, fmt.Sprintf("%s %s: Group %s has no available members", serviceDateShort, slotType, g.Name))
 				continue
 			}
 
@@ -640,12 +643,13 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			).Scan(&availableLeaders)
 
 			if leaders != availableLeaders {
-				problems = append(problems, fmt.Sprintf("%s %s: Group %s has not all leaders available (%d/%d leaders)", serviceDateShort, slotType, g.Name, availableLeaders, leaders))
+				problemsPerSlot = append(problemsPerSlot, fmt.Sprintf("%s %s: Group %s has not all leaders available (%d/%d leaders)", serviceDateShort, slotType, g.Name, availableLeaders, leaders))
 				continue
 			}
 
 			// at least one member missing that slot -> last resort
 			if membersTotal != availableMembers {
+				problemsPerSlot = append(problemsPerSlot, fmt.Sprintf("%s %s: Group %s has not all members available (%d/%d members)", serviceDateShort, slotType, g.Name, availableMembers, membersTotal))
 				lastResortGroups = append(lastResortGroups, g)
 				continue
 			}
@@ -654,72 +658,78 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		}
 
 		groupSorter := func(groups []*GroupInfo) func(i, j int) bool {
-    	return func(i, j int) bool {
-				//iUsedToday := groups[i].CurrentDateUse > 0
-        //jUsedToday := groups[j].CurrentDateUse > 0
+			return func(i, j int) bool {
+				iUsedToday := groups[i].CurrentDateUse > 0
+				jUsedToday := groups[j].CurrentDateUse > 0
 
-        //if iUsedToday != jUsedToday {
-        //  return !iUsedToday
-        //}
+				if iUsedToday != jUsedToday {
+					return !iUsedToday
+				}
 
-        return groups[i].LastSlot < groups[j].LastSlot
-				
 				iLastService := groups[i].LastServiceDate
-        jLastService := groups[j].LastServiceDate
+				jLastService := groups[j].LastServiceDate
 
-        if iLastService.IsZero() && !jLastService.IsZero() {
-          return true
-        }
-        if !iLastService.IsZero() && jLastService.IsZero() {
-          return false
-        }
-        
-        if groups[i].QuarterServiceCount != groups[j].QuarterServiceCount {
-          return groups[i].QuarterServiceCount < groups[j].QuarterServiceCount
-        }
+				if iLastService.IsZero() && !jLastService.IsZero() {
+					return true
+				}
+				if !iLastService.IsZero() && jLastService.IsZero() {
+					return false
+				}
 
-        if groups[i].ServiceCount != groups[j].ServiceCount {
-          return groups[i].ServiceCount < groups[j].ServiceCount
-        }
+				if iLastService != jLastService {
+					return iLastService.After(jLastService)
+				}
 
-        if isSpecial && groups[i].HolidayCount != groups[j].HolidayCount {
-          return groups[i].HolidayCount < groups[j].HolidayCount
-        }
+				if groups[i].QuarterServiceCount != groups[j].QuarterServiceCount {
+					return groups[i].QuarterServiceCount < groups[j].QuarterServiceCount
+				}
 
-        return true
-    	}
+				if groups[i].ServiceCount != groups[j].ServiceCount {
+					return groups[i].ServiceCount < groups[j].ServiceCount
+				}
+
+				if isSpecial && groups[i].HolidayCount != groups[j].HolidayCount {
+					return groups[i].HolidayCount < groups[j].HolidayCount
+				}
+
+				return groups[i].LastSlot < groups[j].LastSlot
+			}
 		}
 
 		sort.Slice(eligibleGroups, groupSorter(eligibleGroups))
 		sort.Slice(lastResortGroups, groupSorter(lastResortGroups))
 
-		// fmt.Printf("Slot %s %s eligible:\n", serviceDateShort, slotType)
-		// for _, g := range eligibleGroups {
-  	//   	fmt.Printf("  %s: QS=%d S=%d holiday=%v sat=%v sun=%v\n",
-  	//       g.Name, g.QuarterServiceCount, g.ServiceCount,
-  	//       g.ServesHoliday, g.ServesSaturday, g.ServesSunday)
-		// }
-
-		if len(eligibleGroups) == 0 && len(lastResortGroups) == 0 {
-			problems = append(problems, fmt.Sprintf("%s %s: No eligible or last resort groups", serviceDateShort, slotType))
-			// TODO: this is kinda hacky, we should have some way of representing a unsassigned slot
-			a.db.Exec("UPDATE service_slots SET assigned_group_id = NULL, problems = ? WHERE slot_id = ?", strings.Join(problems, ";"), slotID)
-			continue
+		fmt.Printf("Slot %s %s eligible:\n", serviceDateShort, slotType)
+		for _, g := range eligibleGroups {
+			fmt.Printf("  %s: QS=%d S=%d holiday=%v sat=%v sun=%v\n",
+				g.Name, g.QuarterServiceCount, g.ServiceCount,
+				g.ServesHoliday, g.ServesSaturday, g.ServesSunday)
+		}
+		for _, g := range lastResortGroups {
+			fmt.Printf("  %s: QS=%d S=%d holiday=%v sat=%v sun=%v (last resort)\n",
+				g.Name, g.QuarterServiceCount, g.ServiceCount,
+				g.ServesHoliday, g.ServesSaturday, g.ServesSunday)
 		}
 
+		if len(eligibleGroups) == 0 && len(lastResortGroups) == 0 {
+			problemsPerSlot = append(problemsPerSlot, fmt.Sprintf("%s %s: No eligible or last resort groups", serviceDateShort, slotType))
+			// TODO: this is kinda hacky, we should have some way of representing a unsassigned slot
+			a.db.Exec("UPDATE service_slots SET assigned_group_id = NULL, problems = ? WHERE slot_id = ?", strings.Join(problemsPerSlot, ";"), slotID)
+			continue
+		}
 
 		var assignedGroup *GroupInfo
 
 		// Assign to least-loaded group
 		if len(eligibleGroups) == 0 {
 			assignedGroup = lastResortGroups[0]
-			problems = append(problems, fmt.Sprintf("%s %s: Last Resort Group chosen for this slot - at least one member not available", serviceDateShort, slotType))
-		}else{
+			problemsPerSlot = append(problemsPerSlot, fmt.Sprintf("%s %s: Last Resort Group chosen for this slot - at least one member not available", serviceDateShort, slotType))
+		} else {
 			assignedGroup = eligibleGroups[0]
 		}
 		_, err = a.db.Exec(
-			"UPDATE service_slots SET assigned_group_id = ?, problems = NULL WHERE slot_id = ?", // also delete any problems
-			assignedGroup.ID, slotID,
+			"UPDATE service_slots SET assigned_group_id = ?, problems = ? WHERE slot_id = ?", // also delete any problems
+			assignedGroup.ID, strings.Join(problemsPerSlot, ";"), slotID,
 		)
 
 		if err == nil {
@@ -739,6 +749,8 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 			assignedGroup.LastSlot = slot_count + 1 // starting at 0 would confuse
 			assignedGroup.CurrentDateUse++          // Mark that this group is used on this date
 		}
+
+		problems = append(problems, problemsPerSlot...)
 	}
 
 	return problems, nil

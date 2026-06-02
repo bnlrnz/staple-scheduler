@@ -575,7 +575,7 @@
 
         .tooltiptext {
             visibility: hidden;
-            width: fit-content;
+            width: max-content;
             top: 100%;
             left: 50%;
             margin-top: 8px;
@@ -833,7 +833,7 @@
                         .then(data => {
                             if (data.success) {
                                 alert(`Schedule generated for ${quarter} ${year}`);
-
+                                
                                 // Show stats
                                 if (data.stats) {
                                     displayScheduleStats(data.stats);
@@ -949,7 +949,7 @@
                             row.classList.add("slot_row");
                             row.style.borderBottom = '1px solid #eee';
                             row.innerHTML = `
-                            <td style="padding: 8px;">${slot.problems ? '<div class="tooltip">⚠️ <span class="tooltiptext">' + slot.problems.replace(";", "<br>") + '</span></div>' : ''}${formattedDate}</td>
+                            <td style="padding: 8px;">${slot.problems ? '<div class="tooltip">ℹ️ <span class="tooltiptext">' + slot.problems.replaceAll(";", "<br>") + '</span></div>' : ''}${formattedDate}</td>
                             <td style="padding: 8px;">${holidayDisplay}</td>
                             <td style="padding: 8px;">${timeEmoji} ${timeLabel}</td>
                             <td style="padding: 8px;">
