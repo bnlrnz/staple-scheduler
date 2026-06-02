@@ -655,12 +655,12 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 
 		groupSorter := func(groups []*GroupInfo) func(i, j int) bool {
     	return func(i, j int) bool {
-        iUsedToday := groups[i].CurrentDateUse > 0
-        jUsedToday := groups[j].CurrentDateUse > 0
+				//iUsedToday := groups[i].CurrentDateUse > 0
+        //jUsedToday := groups[j].CurrentDateUse > 0
 
-        if iUsedToday != jUsedToday {
-          return !iUsedToday
-        }
+        //if iUsedToday != jUsedToday {
+        //  return !iUsedToday
+        //}
 
 				iLastService := groups[i].LastServiceDate
         jLastService := groups[j].LastServiceDate
