@@ -662,6 +662,8 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
         //  return !iUsedToday
         //}
 
+        return groups[i].LastSlot < groups[j].LastSlot
+				
 				iLastService := groups[i].LastServiceDate
         jLastService := groups[j].LastServiceDate
 
@@ -683,8 +685,6 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
         if isSpecial && groups[i].HolidayCount != groups[j].HolidayCount {
           return groups[i].HolidayCount < groups[j].HolidayCount
         }
-
-        return groups[i].LastSlot < groups[j].LastSlot
     	}
 		}
 
