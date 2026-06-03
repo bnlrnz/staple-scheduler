@@ -951,12 +951,24 @@
                             if (slot.problems) {
                                 problemsList = slot.problems.split(";")
                                 problemsList.forEach((problem) => {
+                                    // highlight problems
                                     if (problem.includes("0/")) {
                                         problem = "<span style='background-color: #FFCCCB'>" + problem + "</span>;"
-                                    }else{
+                                    } else {
                                         problem = "<span style='background-color: #ffdb6f'>" + problem + "</span>;"
                                     }
                                     problemHtml = problemHtml + problem
+                                    
+                                    // get the missing members to highlight them
+                                    if (problem.includes(slot.assigned_group)) {
+                                        if (problem.includes("missing")) {
+                                            // get names
+                                            missingNames = problem.substring(problem.indexOf("[") + 1, problem.lastIndexOf("]")).split(";")
+                                            missingNames.forEach(name => {
+                                                membersList = membersList.replace(name, "<span style='background-color: #FFCCCB'>" + name + "</span>")
+                                            });
+                                        }
+                                    }
                                 });
                             }
 
@@ -964,19 +976,19 @@
                             row.classList.add("slot_row");
                             row.style.borderBottom = '1px solid #eee';
                             row.innerHTML = `
-                            <td style="padding: 8px;">${slot.problems ? '<div class="tooltip">ℹ️ <span class="tooltiptext">' + problemHtml.replaceAll(";", "<br>") + '</span></div>' : ''} ${formattedDate}</td>
-                            <td style="padding: 8px;">${holidayDisplay}</td>
-                            <td style="padding: 8px;">${timeEmoji} ${timeLabel}</td>
-                            <td style="padding: 8px;">
-                                <select onchange="assignSlotGroup('${slot.slot_id}', this.value)" 
-                                        style="padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; cursor: pointer;">
-                                    <option value="">-- Unassigned --</option>
-                                    ${groupOptions}
-                                </select>
-                            </td>
-                            <td style="padding: 8px; font-size: 13px;">${membersList}</td>
-                            <td style="padding: 8px; font-size: 16px;"><input type="checkbox" id="${slot.slot_id}" onclick="toggleSkip(this)" ${slot.skip_slot ? `checked class="badge-checkbox skip"` : `class="badge-checkbox"`}></td>
-                        `;
+                                <td style="padding: 8px;">${slot.problems ? '<div class="tooltip">ℹ️ <span class="tooltiptext">' + problemHtml.replaceAll(";", "<br>") + '</span></div>' : ''} ${formattedDate}</td>
+                                <td style="padding: 8px;">${holidayDisplay}</td>
+                                <td style="padding: 8px;">${timeEmoji} ${timeLabel}</td>
+                                <td style="padding: 8px;">
+                                    <select onchange="assignSlotGroup('${slot.slot_id}', this.value)" 
+                                            style="padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; cursor: pointer;">
+                                        <option value="">-- Unassigned --</option>
+                                        ${groupOptions}
+                                    </select>
+                                </td>
+                                <td style="padding: 8px; font-size: 13px;">${membersList}</td>
+                                <td style="padding: 8px; font-size: 16px;"><input type="checkbox" id="${slot.slot_id}" onclick="toggleSkip(this)" ${slot.skip_slot ? `checked class="badge-checkbox skip"` : `class="badge-checkbox"`}></td>
+                            `;
                             tbody.appendChild(row);
                         });
                         const row = document.createElement('tr');
