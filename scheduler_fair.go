@@ -540,10 +540,6 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 		}
 	}
 
-	for _, g := range groups {
-		fmt.Printf("%v", g)
-	}
-
 	// Assign slots using fair distribution
 	for slot_count, slot := range slots {
 		var problemsPerSlot []string
@@ -704,11 +700,12 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 				problemsPerSlot = append(problemsPerSlot, fmt.Sprintf("%s %s: %s missing: [%s]", serviceDateShort, slotType, g.Name, strings.Join(unavailableMembers, ";")))
 
 				// if there are at least 2 members available -> make it eligeble
-				if availableMembers >= 2 {
+				if availableMembers >= 3 {
 					eligibleGroups = append(eligibleGroups, g)
 				} else {
 					lastResortGroups = append(lastResortGroups, g)
 				}
+				continue
 			}
 
 			eligibleGroups = append(eligibleGroups, g)
@@ -716,19 +713,39 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 
 		groupSorter := func(groups []*GroupInfo) func(i, j int) bool {
 			return func(i, j int) bool {
-				if groups[i].QuarterServiceCount != groups[j].QuarterServiceCount {
-					return groups[i].QuarterServiceCount < groups[j].QuarterServiceCount
+				score := func(g *GroupInfo) float64 {
+					// Bigger LastSlot means more recent assignment, which is worse.
+					// Smaller score is better.
+					score := 0.0
+
+					// Main fairness inside the quarter
+					score += float64(g.QuarterServiceCount) * 100.0
+
+					// Overall fairness across quarters
+					score += float64(g.ServiceCount) * 30.0
+
+					// Prefer groups that have not been used recently
+					if g.LastSlot > 0 {
+						distance := slot_count + 1 - g.LastSlot // bigger distance = better
+						score -= float64(distance) * 5.0
+					}
+
+					// Only relevant for holidays/special services
+					if isSpecial {
+						score += float64(g.HolidayCount) * 15.0
+					}
+
+					return score
 				}
 
-				if groups[i].ServiceCount != groups[j].ServiceCount {
-					return groups[i].ServiceCount < groups[j].ServiceCount
+				si := score(groups[i])
+				sj := score(groups[j])
+
+				if si == sj {
+					return groups[i].Name < groups[j].Name
 				}
 
-				if isSpecial && groups[i].HolidayCount != groups[j].HolidayCount {
-					return groups[i].HolidayCount < groups[j].HolidayCount
-				}
-
-				return groups[i].LastSlot < groups[j].LastSlot
+				return si < sj
 			}
 		}
 
