@@ -273,14 +273,30 @@
                 if (dayData.morning && dayData.morning.assigned_group_id) {
                     const group = groups.find(g => g.group_id === dayData.morning.assigned_group_id);
                     if (group) {
-                        morningGroup = group;
+                        morningGroup = {...group};
                     }
+                }
+
+                if (dayData.morning && dayData.morning.problems) {
+                    problemsList = dayData.morning.problems.split(";")
+                    problemsList.forEach((problem) => {
+                        // get the missing members to highlight them
+                        if (problem.includes(dayData.morning.assigned_group)) {
+                            if (problem.includes("missing")) {
+                                // get names
+                                missingNames = problem.substring(problem.indexOf("[") + 1, problem.lastIndexOf("]")).split(";")
+                                missingNames.forEach(name => {
+                                    morningGroup.members = morningGroup.members.replace(name, "<span style='background-color: #FFCCCB'>" + name + "</span>")
+                                });
+                            }
+                        }
+                    });
                 }
 
                 let morningGroupShort = null;
                 if (morningGroup) {
                     morningGroupShort = morningGroup.group_name.replace("Gruppe ", "");
-                }else{
+                } else {
                     morningGroupShort = "-";
                 }
 
@@ -288,14 +304,30 @@
                 if (dayData.evening && dayData.evening.assigned_group_id) {
                     const group = groups.find(g => g.group_id === dayData.evening.assigned_group_id);
                     if (group) {
-                        eveningGroup = group;
+                        eveningGroup = {...group};
                     }
+                }
+
+                if (dayData.evening && dayData.evening.problems) {
+                    problemsList = dayData.evening.problems.split(";")
+                    problemsList.forEach((problem) => {
+                        // get the missing members to highlight them
+                        if (problem.includes(dayData.evening.assigned_group)) {
+                            if (problem.includes("missing")) {
+                                // get names
+                                missingNames = problem.substring(problem.indexOf("[") + 1, problem.lastIndexOf("]")).split(";")
+                                missingNames.forEach(name => {
+                                    eveningGroup.members = eveningGroup.members.replace(name, "<span style='background-color: #FFCCCB'>" + name + "</span>")
+                                });
+                            }
+                        }
+                    });
                 }
 
                 let eveningGroupShort = null;
                 if (eveningGroup) {
                     eveningGroupShort = eveningGroup.group_name.replace("Gruppe ", "");
-                }else{
+                } else {
                     eveningGroupShort = "-";
                 }
 

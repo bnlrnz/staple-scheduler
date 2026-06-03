@@ -34,9 +34,10 @@ func shiftEnd[T any](s []T, x int) []T {
 // RunScheduleQuarter - HTTP handler to generate fair schedule for a quarter
 func (a *App) RunScheduleQuarter(c *gin.Context) {
 	var req struct {
-		Quarter  string `json:"quarter" binding:"required"`
-		Year     int    `json:"year" binding:"required"`
-		Fairness int    `json:"fairness" binding:"required"`
+		Quarter        string `json:"quarter" binding:"required"`
+		Year           int    `json:"year" binding:"required"`
+		Fairness       int    `json:"fairness" binding:"required"`
+		MinimumMembers int    `json:"minimumMembers" binding:"required"`
 	}
 
 	if err := c.BindJSON(&req); err != nil {
@@ -45,7 +46,7 @@ func (a *App) RunScheduleQuarter(c *gin.Context) {
 	}
 
 	// Run the fair scheduling algorithm
-	problems, err := a.ScheduleQuarterFair(req.Quarter, req.Year, req.Fairness)
+	problems, err := a.ScheduleQuarterFair(req.Quarter, req.Year, req.Fairness, req.MinimumMembers)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -361,7 +362,7 @@ func GetGroupIdByName(groups []*GroupInfo, groupName string) string {
 }
 
 // ScheduleQuarterFair - Core fair scheduling algorithm
-func (a *App) ScheduleQuarterFair(quarter string, year int, fairness int) ([]string, error) {
+func (a *App) ScheduleQuarterFair(quarter string, year int, fairness int, minimumMembers int) ([]string, error) {
 	var problems []string
 	yearStr := strconv.Itoa(year) // Convert year to string for SQL comparison
 
@@ -701,7 +702,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int, fairness int) ([]str
 				problemsPerSlot = append(problemsPerSlot, fmt.Sprintf("%s %s: %s missing: [%s]", serviceDateShort, slotType, g.Name, strings.Join(unavailableMembers, ";")))
 
 				// if there are at least 2 members available -> make it eligeble
-				if availableMembers >= 3 {
+				if availableMembers >= minimumMembers {
 					eligibleGroups = append(eligibleGroups, g)
 				} else {
 					lastResortGroups = append(lastResortGroups, g)

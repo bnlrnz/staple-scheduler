@@ -737,17 +737,24 @@
                         style="background: #667eea; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; margin-top: 22px;">
                         🚀 Plan generieren
                     </button>
+                    <div>
+                        <div>
+                            <input type="range" id="fairness" name="fairness" min="5" max="50" value="27"
+                                oninput="this.nextElementSibling.value = this.value" />
+                            <output>27</output>
+                            <span>Fairness ⇔ Abstand</span>
+                        </div>
+                        <div>
+                            <input type="range" id="minimumMembers" name="minimumMembers" min="2" max="4" value="2"
+                                oninput="this.nextElementSibling.value = this.value" />
+                            <output>2</output>
+                            <span>Mindestanzahl</span>
+                        </div>
+                    </div>
                     <button onclick="openPrintableSchedule()"
                         style="background: #6c757d; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; margin-top: 22px;">
                         🖨️ Druckvorschau
                     </button>
-                    <div>
-                        <span>Fairness</span>
-                        <output>13</output>
-                        <input type="range" id="fairness" name="fairness" min="5" max="50" value="27" oninput="this.nextElementSibling.value = this.value;this.previousElementSibling.value = 50-this.value"/>
-                        <output>27</output>
-                        <span>Abstand</span>
-                    </div>
                 </div>
             </div>
 
@@ -822,6 +829,7 @@
                     const quarter = document.getElementById('scheduleQuarter').value;
                     const year = parseInt(document.getElementById('scheduleYear').value);
                     const fairness = parseInt(document.getElementById('fairness').value);
+                    const minimumMembers = parseInt(document.getElementById('minimumMembers').value);
 
                     if (!quarter || !year) {
                         alert('Please select quarter and year');
@@ -831,12 +839,12 @@
                     fetch('/admin/schedule/run', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ quarter, year, fairness })
+                        body: JSON.stringify({ quarter, year, fairness, minimumMembers })
                     })
                         .then(r => r.json())
                         .then(data => {
                             if (data.success) {
-                                alert(`Schedule generated for ${quarter} ${year} Fairness: ${fairness}`);
+                                alert(`Scheduled for ${quarter} ${year} Fairness: ${fairness} MinimumMembers: ${minimumMembers}`);
 
                                 // Show stats
                                 if (data.stats) {
