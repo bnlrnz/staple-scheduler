@@ -34,8 +34,9 @@ func shiftEnd[T any](s []T, x int) []T {
 // RunScheduleQuarter - HTTP handler to generate fair schedule for a quarter
 func (a *App) RunScheduleQuarter(c *gin.Context) {
 	var req struct {
-		Quarter string `json:"quarter" binding:"required"`
-		Year    int    `json:"year" binding:"required"`
+		Quarter  string `json:"quarter" binding:"required"`
+		Year     int    `json:"year" binding:"required"`
+		Fairness int    `json:"fairness" binding:"required"`
 	}
 
 	if err := c.BindJSON(&req); err != nil {
@@ -44,7 +45,7 @@ func (a *App) RunScheduleQuarter(c *gin.Context) {
 	}
 
 	// Run the fair scheduling algorithm
-	problems, err := a.ScheduleQuarterFair(req.Quarter, req.Year)
+	problems, err := a.ScheduleQuarterFair(req.Quarter, req.Year, req.Fairness)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -360,7 +361,7 @@ func GetGroupIdByName(groups []*GroupInfo, groupName string) string {
 }
 
 // ScheduleQuarterFair - Core fair scheduling algorithm
-func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
+func (a *App) ScheduleQuarterFair(quarter string, year int, fairness int) ([]string, error) {
 	var problems []string
 	yearStr := strconv.Itoa(year) // Convert year to string for SQL comparison
 
@@ -727,7 +728,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int) ([]string, error) {
 					// Prefer groups that have not been used recently
 					if g.LastSlot > 0 {
 						distance := slot_count + 1 - g.LastSlot // bigger distance = better
-						score -= float64(distance) * 5.0
+						score -= float64(distance) * float64(fairness)
 					}
 
 					// Only relevant for holidays/special services

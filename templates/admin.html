@@ -737,16 +737,17 @@
                         style="background: #667eea; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; margin-top: 22px;">
                         🚀 Plan generieren
                     </button>
-                    <!--
-                    <button onclick="loadScheduleDetails()"
-                        style="background: #6c757d; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; margin-top: 22px;">
-                        📋 Plan anzeigen
-                    </button>
-                    -->
                     <button onclick="openPrintableSchedule()"
                         style="background: #6c757d; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; margin-top: 22px;">
                         🖨️ Druckvorschau
                     </button>
+                    <div>
+                        <span>Fairness</span>
+                        <output>13</output>
+                        <input type="range" id="fairness" name="fairness" min="5" max="50" value="27" oninput="this.nextElementSibling.value = this.value;this.previousElementSibling.value = 50-this.value"/>
+                        <output>27</output>
+                        <span>Abstand</span>
+                    </div>
                 </div>
             </div>
 
@@ -820,6 +821,7 @@
                 function runScheduler() {
                     const quarter = document.getElementById('scheduleQuarter').value;
                     const year = parseInt(document.getElementById('scheduleYear').value);
+                    const fairness = parseInt(document.getElementById('fairness').value);
 
                     if (!quarter || !year) {
                         alert('Please select quarter and year');
@@ -829,12 +831,12 @@
                     fetch('/admin/schedule/run', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ quarter, year })
+                        body: JSON.stringify({ quarter, year, fairness })
                     })
                         .then(r => r.json())
                         .then(data => {
                             if (data.success) {
-                                alert(`Schedule generated for ${quarter} ${year}`);
+                                alert(`Schedule generated for ${quarter} ${year} Fairness: ${fairness}`);
 
                                 // Show stats
                                 if (data.stats) {
@@ -958,7 +960,7 @@
                                         problem = "<span style='background-color: #ffdb6f'>" + problem + "</span>;"
                                     }
                                     problemHtml = problemHtml + problem
-                                    
+
                                     // get the missing members to highlight them
                                     if (problem.includes(slot.assigned_group)) {
                                         if (problem.includes("missing")) {
