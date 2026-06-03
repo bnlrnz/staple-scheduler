@@ -580,7 +580,7 @@
             left: 50%;
             margin-top: 8px;
             margin-left: 8px;
-            background-color: #ffdb6f;
+            background-color: #fff5d8;
             color: #000;
             text-align: left;
             padding: 8px;
@@ -762,8 +762,10 @@
             <!-- Problems Alert -->
             <div id="problemsAlert"
                 style="display: none; background: #fff3cd; border: 1px solid #ffc107; padding: 15px; border-radius: 4px; margin-bottom: 16px; color: #856404;">
-                <strong>⚠️ Problem(e) gefunden:</strong>
-                <ul id="problemsList" style="margin: 10px 0 0 20px;"></ul>
+                <details>
+                    <summary><strong>⚠️ Problem(e) gefunden (siehe auch ℹ️ in slots):</strong></summary>
+                    <ul id="problemsList" style="margin: 10px 0 0 20px;"></ul>
+                </details>
             </div>
 
             <!-- Schedule Table -->
@@ -833,7 +835,7 @@
                         .then(data => {
                             if (data.success) {
                                 alert(`Schedule generated for ${quarter} ${year}`);
-                                
+
                                 // Show stats
                                 if (data.stats) {
                                     displayScheduleStats(data.stats);
@@ -945,11 +947,24 @@
                                 `<option value="${g.group_id}" ${slot.assigned_group_id === g.group_id ? 'selected class="assigned"' : 'class="unassigned"'}>${g.group_name}</option>`
                             ).join('');
 
+                            var problemHtml = ''
+                            if (slot.problems) {
+                                problemsList = slot.problems.split(";")
+                                problemsList.forEach((problem) => {
+                                    if (problem.includes("0/")) {
+                                        problem = "<span style='background-color: #FFCCCB'>" + problem + "</span>;"
+                                    }else{
+                                        problem = "<span style='background-color: #ffdb6f'>" + problem + "</span>;"
+                                    }
+                                    problemHtml = problemHtml + problem
+                                });
+                            }
+
                             const row = document.createElement('tr');
                             row.classList.add("slot_row");
                             row.style.borderBottom = '1px solid #eee';
                             row.innerHTML = `
-                            <td style="padding: 8px;">${slot.problems ? '<div class="tooltip">ℹ️ <span class="tooltiptext">' + slot.problems.replaceAll(";", "<br>") + '</span></div>' : ''}${formattedDate}</td>
+                            <td style="padding: 8px;">${slot.problems ? '<div class="tooltip">ℹ️ <span class="tooltiptext">' + problemHtml.replaceAll(";", "<br>") + '</span></div>' : ''} ${formattedDate}</td>
                             <td style="padding: 8px;">${holidayDisplay}</td>
                             <td style="padding: 8px;">${timeEmoji} ${timeLabel}</td>
                             <td style="padding: 8px;">
