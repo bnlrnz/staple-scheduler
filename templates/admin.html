@@ -387,7 +387,7 @@
         .smallbadge {
             display: inline-block;
             border-radius: 5px;
-            padding: 2px;
+            padding: 1px 5px 1px;
             margin: 1px;
             background-color: #d4edda;
         }
@@ -1055,6 +1055,12 @@
                         console.log('Unassigning slot:', slotId);
                         return;
                     }
+                    
+                    // if we assign a group manually -> mark as skip
+                    var element = {}
+                    element["id"] = slotId
+                    element["checked"] = true
+                    toggleSkip(element)
 
                     try {
                         const response = await fetch(`/admin/schedule/assign/${slotId}`, {
