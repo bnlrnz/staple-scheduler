@@ -76,6 +76,10 @@
             margin: 20px 0;
         }
 
+        .missing-member {
+            background-color: #FFCCCB;
+        }
+
         @media print {
             body {
                 margin: 0;
@@ -97,6 +101,12 @@
             a {
                 color: #333;
                 text-decoration: none;
+            }
+
+            .missing-member {
+                text-decoration-color: #721c24;
+                text-decoration: line-through;
+                font-style: italic;
             }
 
             .no-print {
@@ -273,7 +283,7 @@
                 if (dayData.morning && dayData.morning.assigned_group_id) {
                     const group = groups.find(g => g.group_id === dayData.morning.assigned_group_id);
                     if (group) {
-                        morningGroup = {...group};
+                        morningGroup = { ...group };
                     }
                 }
 
@@ -286,7 +296,7 @@
                                 // get names
                                 missingNames = problem.substring(problem.indexOf("[") + 1, problem.lastIndexOf("]")).split(";")
                                 missingNames.forEach(name => {
-                                    morningGroup.members = morningGroup.members.replace(name, "<span style='background-color: #FFCCCB'>" + name + "</span>")
+                                    morningGroup.members = morningGroup.members.replace(name, "<span class='missing-member'>" + name + "</span>")
                                 });
                             }
                         }
@@ -304,7 +314,7 @@
                 if (dayData.evening && dayData.evening.assigned_group_id) {
                     const group = groups.find(g => g.group_id === dayData.evening.assigned_group_id);
                     if (group) {
-                        eveningGroup = {...group};
+                        eveningGroup = { ...group };
                     }
                 }
 
@@ -317,7 +327,7 @@
                                 // get names
                                 missingNames = problem.substring(problem.indexOf("[") + 1, problem.lastIndexOf("]")).split(";")
                                 missingNames.forEach(name => {
-                                    eveningGroup.members = eveningGroup.members.replace(name, "<span style='background-color: #FFCCCB'>" + name + "</span>")
+                                    eveningGroup.members = eveningGroup.members.replace(name, "<span class='missing-member'>" + name + "</span>")
                                 });
                             }
                         }

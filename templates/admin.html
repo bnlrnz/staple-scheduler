@@ -384,6 +384,26 @@
             margin-bottom: 15px;
         }
 
+        .smallbadge {
+            display: inline-block;
+            border-radius: 5px;
+            padding: 2px;
+            margin: 1px;
+            background-color: #d4edda;
+        }
+
+        .smallbadge.available {
+            background-color: #d4edda;
+        }
+
+        .smallbadge.problem {
+            background-color: #ede8d4;
+        }
+
+        .smallbadge.unavailable {
+            background-color: #edd4d4;
+        }
+
         .badge {
             display: inline-block;
             padding: 4px 12px;
@@ -792,6 +812,7 @@
                                 <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Feiertag
                                 </th>
                                 <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Slot</th>
+                                <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Verfügbarkeit</th>
                                 <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Gruppe</th>
                                 <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Mitglieder
                                 </th>
@@ -957,6 +978,26 @@
                                 `<option value="${g.group_id}" ${slot.assigned_group_id === g.group_id ? 'selected class="assigned"' : 'class="unassigned"'}>${g.group_name}</option>`
                             ).join('');
 
+                            var groupAvaiblabilityHtml = ''
+                            var compactGroupAvailabilityMap = {}
+                            groups.forEach(group => {
+                                compactGroupAvailabilityMap[group.group_name] = "available";
+                                if (slot.problems) {
+                                    problemsList = slot.problems.split(";")
+                                    problemsList.forEach((problem) => {
+                                        // adding " " here because there are Gruppe 1 and Gruppe 11 that will match
+                                        // should use ID instead but its not in the problems, since its just a string -> should update to object with properties
+                                        if (problem.includes(group.group_name+" ") && compactGroupAvailabilityMap[group.group_name] === "available") {
+                                            compactGroupAvailabilityMap[group.group_name] = "problem";
+                                        }
+                                        if (problem.includes(group.group_name+" ") && problem.includes("0/")) {
+                                            compactGroupAvailabilityMap[group.group_name] = "unavailable";
+                                        }
+                                    });
+                                }
+                                groupAvaiblabilityHtml = groupAvaiblabilityHtml + "<span class='smallbadge " + compactGroupAvailabilityMap[group.group_name] + "'>" + group.group_name.replace("Gruppe ", "") + "</span>";
+                            });
+
                             var problemHtml = ''
                             if (slot.problems) {
                                 problemsList = slot.problems.split(";")
@@ -970,7 +1011,7 @@
                                     problemHtml = problemHtml + problem
 
                                     // get the missing members to highlight them
-                                    if (problem.includes(slot.assigned_group)) {
+                                    if (problem.includes(slot.assigned_group+" ")) {
                                         if (problem.includes("missing")) {
                                             // get names
                                             missingNames = problem.substring(problem.indexOf("[") + 1, problem.lastIndexOf("]")).split(";")
@@ -989,6 +1030,7 @@
                                 <td style="padding: 8px;">${slot.problems ? '<div class="tooltip">ℹ️ <span class="tooltiptext">' + problemHtml.replaceAll(";", "<br>") + '</span></div>' : ''} ${formattedDate}</td>
                                 <td style="padding: 8px;">${holidayDisplay}</td>
                                 <td style="padding: 8px;">${timeEmoji} ${timeLabel}</td>
+                                <td style="padding: 8px;">${groupAvaiblabilityHtml}</td>
                                 <td style="padding: 8px;">
                                     <select onchange="assignSlotGroup('${slot.slot_id}', this.value)" 
                                             style="padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; cursor: pointer;">
