@@ -544,8 +544,12 @@
             const daysUntilDeadline = Math.ceil((deadline - now) / (1000 * 60 * 60 * 24));
 
             // Show deadline info
+            // Availability can be changed until the end of the day before the deadline,
+            // so display that last editable date instead of the (already frozen) deadline day.
             const deadlineDiv = document.getElementById('deadlineInfo');
-            const deadlineLabel = deadline.toLocaleDateString('de-DE', { 
+            const lastEditableDate = new Date(deadline);
+            lastEditableDate.setDate(lastEditableDate.getDate() - 1);
+            const deadlineLabel = lastEditableDate.toLocaleDateString('de-DE', { 
                 month: 'short', 
                 day: 'numeric',
                 year: 'numeric'
