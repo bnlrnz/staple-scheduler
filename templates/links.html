@@ -773,15 +773,6 @@
                     'Q4': { deadlineMonth: 8, deadlineDay: 1 }
                 };
 
-                // Get current quarter
-                function getNextQuarter() {
-                    const month = new Date().getMonth() + 1;
-                    if (month >= 1 && month <= 3) return 'Q2';
-                    if (month >= 4 && month <= 6) return 'Q3';
-                    if (month >= 7 && month <= 9) return 'Q4';
-                    return 'Q1';
-                }
-
                 // Calculate deadline year for a quarter
                 function getDeadlineYear(quarter, quarterYear) {
                     if (quarter === 'Q1') {
@@ -791,17 +782,32 @@
                     }
                 }
 
+                // Find the next deadline that is still upcoming
+                function getNextDeadline() {
+                    const now = new Date();
+                    const year = now.getFullYear();
+                    const deadlines = [];
+
+                    for (const quarter in quarterConfig) {
+                        const config = quarterConfig[quarter];
+                        for (const quarterYear of [year - 1, year, year + 1]) {
+                            deadlines.push(new Date(
+                                getDeadlineYear(quarter, quarterYear),
+                                config.deadlineMonth,
+                                config.deadlineDay
+                            ));
+                        }
+                    }
+
+                    deadlines.sort((a, b) => a - b);
+                    return deadlines.find(deadline => deadline >= now);
+                }
+
                 window.onload = () => {
                     loadGroupsMinimal();
 
-                    const year  = new Date().getFullYear();
-                    const nextQuarter = getNextQuarter();
-
-                    const config = quarterConfig[nextQuarter];
-                    const deadlineYear = getDeadlineYear(nextQuarter, year);
-                    const deadline = new Date(deadlineYear, config.deadlineMonth, config.deadlineDay);
-
                     const now = new Date();
+                    const deadline = getNextDeadline();
                     const daysUntilDeadline = Math.ceil((deadline - now) / (1000 * 60 * 60 * 24));
 
                     // Show deadline info
