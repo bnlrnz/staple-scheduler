@@ -1437,7 +1437,7 @@
                     const response = await fetch(`${API_BASE}/admin/members/${memberID}`, {
                         method: 'PUT',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ group_id: newGroupID, is_leader: "" })
+                        body: JSON.stringify({ group_id: newGroupID })
                     });
 
                     if (response.ok) {
@@ -1461,7 +1461,7 @@
                         const response = await fetch(`${API_BASE}/admin/members/${memberId}`, {
                             method: 'PUT',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ is_leader: true, group_id: "" })
+                            body: JSON.stringify({ is_leader: true })
                         });
 
                         if (response.ok) {
