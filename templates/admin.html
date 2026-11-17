@@ -1302,18 +1302,28 @@
                 document.getElementById('createGroupModal').classList.add('active');
             }
 
-            function openChangeGroupModal(memberID, memberName, groups) {
+            function openChangeGroupModal(memberID, memberName, currentGroupID) {
                 document.getElementById('memberIDforGroupChange').value = memberID;
                 document.getElementById('memberNameforGroupChange').innerHTML = "Gruppe für " + memberName + " ändern";
                 var dropdown = document.getElementById('groups_model_dialog_dropdown');
+                dropdown.innerHTML = '';
 
-                globalGroups.forEach(group => {
+                const availableGroups = (Array.isArray(globalGroups) ? globalGroups : []).filter(group => group.group_id !== currentGroupID);
+
+                if (availableGroups.length === 0) {
                     var option = document.createElement('option');
-                    option.value = group.group_id;
-                    option.id = group.group_id;
-                    option.textContent = group.group_name;
+                    option.value = '';
+                    option.textContent = 'Keine anderen Gruppen verfügbar';
                     dropdown.appendChild(option);
-                });
+                } else {
+                    availableGroups.forEach(group => {
+                        var option = document.createElement('option');
+                        option.value = group.group_id;
+                        option.id = group.group_id;
+                        option.textContent = group.group_name;
+                        dropdown.appendChild(option);
+                    });
+                }
 
                 document.getElementById('changeGroupModal').classList.add('active');
             }
@@ -1432,6 +1442,11 @@
 
                 const memberID = document.getElementById('memberIDforGroupChange').value;
                 const newGroupID = document.getElementById('groups_model_dialog_dropdown').value
+
+                if (!newGroupID) {
+                    showAlert('Keine andere Gruppe verfügbar', 'error', 'groupsAlert');
+                    return;
+                }
 
                 try {
                     const response = await fetch(`${API_BASE}/admin/members/${memberID}`, {
@@ -1643,7 +1658,7 @@
                                                 <div class="member-nonce">ID: ${member.member_id}<br>Nonce: ${member.nonce}</div>
                                             </div>
                                             <div class="member-actions">
-                                                <button class="btn-copy secondary small" onclick="openChangeGroupModal('${member.member_id}', '${member.member_name}')">
+                                                <button class="btn-copy secondary small" onclick="openChangeGroupModal('${member.member_id}', '${member.member_name}', '${group.group_id}')">
                                                     🔄 Gruppe wechseln
                                                 </button>
                                                 <button class="btn-copy secondary small" onclick="copyToClipboard('${window.location.origin}/member/${member.member_id}/${member.nonce}')">
