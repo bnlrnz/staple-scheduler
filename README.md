@@ -14,6 +14,7 @@ personal links.
 - `holidays.go` — Saxony holiday API and fallback map.
 - `auth/` — JWT and admin middleware.
 - `templates/` — HTML shells; pages talk to the JSON API.
+- `static/common.js` — shared deadline config and HTML escape helper.
 - `scheduling_test.go` — helper tests plus a scheduler regression test.
 
 ## Data model
@@ -44,7 +45,8 @@ export STAPLE_SCHEDULER_ADMIN_PASSWORD=change-me
 go run .
 ```
 
-Open <http://127.0.0.1:8080/login>. Run from the repo root so `./templates` is found.
+Open <http://127.0.0.1:8080/login>. Run from the repo root so `./templates` and
+`./static` are found.
 
 ## API surface
 
@@ -70,8 +72,9 @@ Open <http://127.0.0.1:8080/login>. Run from the repo root so `./templates` is f
 - The Nix package is in `flake.nix`; the systemd and Caddy config lives in the
   separate `nixos-config` repo (`modules/services/staple-scheduler.nix`).
 - State is kept in `/var/lib/staple-scheduler`. The module creates
-  `/var/lib/staple-scheduler/env` on first start, sets `WorkingDirectory`, and
-  backs up the database before a new package starts.
+  `/var/lib/staple-scheduler/env` on first start, copies `templates` and `static`
+  into the state directory, sets `WorkingDirectory`, and backs up the database
+  before a new package starts.
 - Caddy terminates TLS for `stalldienst.b3lo.de` and proxies to the loopback port.
 - After a git history rewrite, run `nix flake update staple-scheduler` and reset
   existing clones; old revision hashes no longer exist.
@@ -94,5 +97,5 @@ Open <http://127.0.0.1:8080/login>. Run from the repo root so `./templates` is f
 - Public member links are intentional: anyone with a member's nonce can change
   that member's availability.
 - No email or push notifications; the links page is the distribution mechanism.
-- The holiday fallback only covers 2024–2026; the API is the source of truth.
+- The holiday fallback covers 2026–2029; the API is the source of truth.
 - SQLite fits a single host. Run one process.

@@ -22,8 +22,9 @@
           doCheck = true;
 
           postInstall = ''
-            mkdir -p $out/templates
+            mkdir -p $out/templates $out/static
             cp -r ${self}/templates/* $out/templates/
+            cp -r ${self}/static/* $out/static/
           '';
 
           meta = {

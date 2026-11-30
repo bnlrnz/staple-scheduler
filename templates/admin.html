@@ -825,6 +825,7 @@
                 </div>
             </div>
 
+            <script src="/static/common.js"></script>
             <script>
                 function openPrintableSchedule() {
                     const quarter = document.getElementById('scheduleQuarter').value;
@@ -965,18 +966,18 @@
                             // Show holiday name if special
                             let holidayDisplay = '';
                             if (slot.is_special && slot.special_name) {
-                                holidayDisplay = slot.special_name;
+                                holidayDisplay = escapeHtml(slot.special_name);
                             }
 
                             // Members list
                             let membersList = 'nicht zugewiesen';
                             if (slot.assigned_members && slot.assigned_members.length > 0) {
-                                membersList = slot.assigned_members.join(', ');
+                                membersList = slot.assigned_members.map(escapeHtml).join(', ');
                             }
 
                             // Create group dropdown
                             const groupOptions = groups.map(g =>
-                                `<option value="${g.group_id}" ${slot.assigned_group_id === g.group_id ? 'selected class="assigned"' : 'class="unassigned"'}>${g.group_name}</option>`
+                                `<option value="${g.group_id}" ${slot.assigned_group_id === g.group_id ? 'selected class="assigned"' : 'class="unassigned"'}>${escapeHtml(g.group_name)}</option>`
                             ).join('');
 
                             var groupAvaiblabilityHtml = ''
@@ -996,30 +997,24 @@
                                         }
                                     });
                                 }
-                                groupAvaiblabilityHtml = groupAvaiblabilityHtml + "<span class='smallbadge " + compactGroupAvailabilityMap[group.group_name] + "'>" + group.group_name.replace("Gruppe ", "") + "</span>";
+                                groupAvaiblabilityHtml = groupAvaiblabilityHtml + "<span class='smallbadge " + compactGroupAvailabilityMap[group.group_name] + "'>" + escapeHtml(group.group_name.replace("Gruppe ", "")) + "</span>";
                             });
 
                             var problemHtml = ''
                             if (slot.problems) {
-                                problemsList = slot.problems.split(";")
-                                problemsList.forEach((problem) => {
-                                    // highlight problems
-                                    if (problem.includes("0/")) {
-                                        problem = "<span style='background-color: #FFCCCB'>" + problem + "</span>;"
-                                    } else {
-                                        problem = "<span style='background-color: #ffdb6f'>" + problem + "</span>;"
-                                    }
-                                    problemHtml = problemHtml + problem
+                                const problemsList = slot.problems.split(";")
+                                problemsList.forEach((rawProblem) => {
+                                    const safeProblem = escapeHtml(rawProblem);
+                                    const color = rawProblem.includes("0/") ? '#FFCCCB' : '#ffdb6f';
+                                    problemHtml += "<span style='background-color: " + color + "'>" + safeProblem + "</span>;"
 
                                     // get the missing members to highlight them
-                                    if (problem.includes(slot.assigned_group+" ")) {
-                                        if (problem.includes("missing")) {
-                                            // get names
-                                            missingNames = problem.substring(problem.indexOf("[") + 1, problem.lastIndexOf("]")).split(";")
-                                            missingNames.forEach(name => {
-                                                membersList = membersList.replace(name, "<span style='background-color: #FFCCCB'>" + name + "</span>")
-                                            });
-                                        }
+                                    if (rawProblem.includes(slot.assigned_group + " ") && rawProblem.includes("missing")) {
+                                        const missingNames = rawProblem.substring(rawProblem.indexOf("[") + 1, rawProblem.lastIndexOf("]")).split(";")
+                                        missingNames.forEach(name => {
+                                            const safeName = escapeHtml(name);
+                                            membersList = membersList.replace(safeName, "<span style='background-color: #FFCCCB'>" + safeName + "</span>")
+                                        });
                                     }
                                 });
                             }
@@ -1136,7 +1131,7 @@
                         card.style.cssText = 'background: white; padding: 15px; border-radius: 6px; border-left: 4px solid #6c757d;';
                         const holidays = stats.holidays_per_group[group] || 0;
                         card.innerHTML = `
-                        <div style="font-size: 12px; color: #666; text-transform: uppercase;">${group}</div>
+                        <div style="font-size: 12px; color: #666; text-transform: uppercase;">${escapeHtml(group)}</div>
                         <div style="font-size: 20px; font-weight: 600; color: #333;">${count} Dienste</div>
                         <div style="font-size: 12px; color: #999; margin-top: 5px;">🌅${mornings} 🌙${evenings} 🎉${holidays}</div>`;
                         statsContent.appendChild(card);
@@ -1305,7 +1300,7 @@
 
             function openChangeGroupModal(memberID, memberName, currentGroupID) {
                 document.getElementById('memberIDforGroupChange').value = memberID;
-                document.getElementById('memberNameforGroupChange').innerHTML = "Gruppe für " + memberName + " ändern";
+                document.getElementById('memberNameforGroupChange').textContent = "Gruppe für " + memberName + " ändern";
                 var dropdown = document.getElementById('groups_model_dialog_dropdown');
                 dropdown.innerHTML = '';
 
@@ -1577,7 +1572,7 @@
                         html += `
                         <div class="group-card">
                             <div class="group-header">
-                                <div class="group-name">${group.group_name}</div>
+                                <div class="group-name">${escapeHtml(group.group_name)}</div>
                             </div>
                             
                             ${members.length > 0 ? `
@@ -1586,7 +1581,7 @@
                                         <div class="member-row">
                                             <div class="member-info">
                                                 <div class="member-name">
-                                                    ${member.member_name} ${member.is_leader ? '👑' : ""}
+                                                    ${escapeHtml(member.member_name)} ${member.is_leader ? '👑' : ""}
                                                 </div>
                                             </div>
                                             <div class="member-actions">
@@ -1645,7 +1640,7 @@
                         html += `
                         <div class="group-card">
                             <div class="group-header">
-                                <div class="group-name">${group.group_name}</div>
+                                <div class="group-name">${escapeHtml(group.group_name)}</div>
                                 <div>
                                     <button class="small" onclick="openAddMemberModal('${group.group_id}')">🙋 Mitglied hinzufügen</button>
                                     <button class="small danger" onclick="openDeleteGroupModal('${group.group_id}')">🗑️ Gruppe Löschen</button>
@@ -1659,12 +1654,12 @@
                                         <div class="member-row">
                                             <div class="member-info">
                                                 <div class="member-name">
-                                                    ${member.member_name} <span class="badge leader ${member.is_leader ? `` : `disabled`}">👑 Verantwortlich <input class="badge-checkbox" type="checkbox" id="${member.member_id}" onclick="toggleLeader(this)" ${member.is_leader ? `checked` : ``}></span>
+                                                    ${escapeHtml(member.member_name)} <span class="badge leader ${member.is_leader ? `` : `disabled`}">👑 Verantwortlich <input class="badge-checkbox" type="checkbox" id="${member.member_id}" onclick="toggleLeader(this)" ${member.is_leader ? `checked` : ``}></span>
                                                 </div>
                                                 <div class="member-nonce">ID: ${member.member_id}<br>Nonce: ${member.nonce}</div>
                                             </div>
                                             <div class="member-actions">
-                                                <button class="btn-copy secondary small" onclick="openChangeGroupModal('${member.member_id}', '${member.member_name}', '${group.group_id}')">
+                                                <button class="btn-copy secondary small" data-name="${escapeHtml(member.member_name)}" onclick="openChangeGroupModal('${member.member_id}', this.dataset.name, '${group.group_id}')">
                                                     🔄 Gruppe wechseln
                                                 </button>
                                                 <button class="btn-copy secondary small" onclick="copyToClipboard('${window.location.origin}/member/${member.member_id}/${member.nonce}')">
