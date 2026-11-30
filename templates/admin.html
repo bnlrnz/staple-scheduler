@@ -842,6 +842,7 @@
                 function logout() {
                     // Clear cookie by setting maxAge to 0
                     document.cookie = "authToken=; Max-Age=0; path=/;";
+                    localStorage.removeItem("authToken");
                     window.location.href = "/login";
                 }
 

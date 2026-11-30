@@ -103,17 +103,18 @@ func (a *App) GetScheduleDetails(c *gin.Context) {
 		// Get members for this group
 		var members []string
 		if groupID.Valid && groupID.String != "" {
-			memRows, _ := a.db.Query(
+			memRows, err := a.db.Query(
 				`SELECT member_name FROM members WHERE group_id = ?`,
 				groupID.String,
 			)
-			defer memRows.Close()
-
-			for memRows.Next() {
-				var name string
-				if err := memRows.Scan(&name); err == nil {
-					members = append(members, name)
+			if err == nil {
+				for memRows.Next() {
+					var name string
+					if err := memRows.Scan(&name); err == nil {
+						members = append(members, name)
+					}
 				}
+				memRows.Close()
 			}
 		}
 
@@ -274,6 +275,15 @@ func (a *App) ManuallyAssignSlot(c *gin.Context) {
 		return
 	}
 
+	var groupName string
+	if err := a.db.QueryRow(
+		"SELECT group_name FROM groups WHERE group_id = ?",
+		req.GroupID,
+	).Scan(&groupName); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Unknown group"})
+		return
+	}
+
 	// Update the assignment
 	_, err := a.db.Exec(
 		"UPDATE service_slots SET assigned_group_id = ? WHERE slot_id = ?",
@@ -281,16 +291,9 @@ func (a *App) ManuallyAssignSlot(c *gin.Context) {
 	)
 
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to assign slot"})
 		return
 	}
-
-	// Get group name for response
-	var groupName string
-	a.db.QueryRow(
-		"SELECT group_name FROM groups WHERE group_id = ?",
-		req.GroupID,
-	).Scan(&groupName)
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -298,11 +301,16 @@ func (a *App) ManuallyAssignSlot(c *gin.Context) {
 	})
 }
 
-// ManuallyAssignSlot - Manually reassign a slot to a different group
+// ManuallySkipSlot - lock or unlock a slot for manual assignment
 func (a *App) ManuallySkipSlot(c *gin.Context) {
+	slotID := c.Param("slot_id")
+	if slotID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Missing slot id"})
+		return
+	}
+
 	var req struct {
-		SlotID   string `json:"slot_id" binding:"required"`
-		SkipSlot bool   `json:"skip"`
+		SkipSlot bool `json:"skip"`
 	}
 
 	if err := c.BindJSON(&req); err != nil {
@@ -310,26 +318,25 @@ func (a *App) ManuallySkipSlot(c *gin.Context) {
 		return
 	}
 
-	// Update the assignment
 	_, err := a.db.Exec(
 		"UPDATE service_slots SET skip_slot = ? WHERE slot_id = ?",
-		req.SkipSlot, req.SlotID,
+		req.SkipSlot, slotID,
 	)
 
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update slot"})
 		return
 	}
 
 	if req.SkipSlot {
 		c.JSON(http.StatusOK, gin.H{
 			"success": true,
-			"message": fmt.Sprintf("Slot %s will be skipped", req.SlotID),
+			"message": fmt.Sprintf("Slot %s will be skipped", slotID),
 		})
 	} else {
 		c.JSON(http.StatusOK, gin.H{
 			"success": true,
-			"message": fmt.Sprintf("Slot %s will NOT be skipped", req.SlotID),
+			"message": fmt.Sprintf("Slot %s will NOT be skipped", slotID),
 		})
 	}
 }
@@ -346,10 +353,6 @@ type GroupInfo struct {
 	EveningCount        int
 	HolidayCount        int
 	LastSlot            int
-}
-
-func (g GroupInfo) String() string {
-	return fmt.Sprintf("%s - %s\t QuarterServiceCount=%d\tServiceCount=%d\tLastSlot=%d\n", g.ID, g.Name, g.QuarterServiceCount, g.ServiceCount, g.LastSlot)
 }
 
 func GetGroupIdByName(groups []*GroupInfo, groupName string) string {
@@ -418,7 +421,6 @@ func (a *App) ScheduleQuarterFair(quarter string, year int, fairness int, minimu
 			"prev_assigned_group_id": prev_assigned_group_id,
 		})
 
-		//fmt.Printf("Prev Slots: %s - %s\n", slotID, prev_assigned_group_id)
 	}
 
 	// Get all slots for this quarter - ORDER BY date, then morning (0) before evening (1)
@@ -511,8 +513,6 @@ func (a *App) ScheduleQuarterFair(quarter string, year int, fairness int, minimu
 	}
 
 	prev_stats, err := a.getScheduleStatsInternal(prev_quarter, fmt.Sprintf("%d", prev_year))
-
-	//fmt.Printf("%v %v: %v\n", fmt.Sprintf("%d", prev_year), prev_quarter, prev_stats)
 
 	// Resort groups so that the last used one do not get choosen first
 	num_of_groups := len(groups)
@@ -672,7 +672,6 @@ func (a *App) ScheduleQuarterFair(quarter string, year int, fairness int, minimu
 					log.Printf("Could not query unavailable leaders %v\n", err)
 					continue
 				}
-				defer rows.Close()
 
 				var unavailableLeaders []string
 				for rows.Next() {
@@ -683,6 +682,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int, fairness int, minimu
 					}
 					unavailableLeaders = append(unavailableLeaders, unavailableLeader)
 				}
+				rows.Close()
 
 				problemsPerSlot = append(problemsPerSlot, fmt.Sprintf("%s %s: %s missing leaders: [%s]", serviceDateShort, slotType, g.Name, strings.Join(unavailableLeaders, ";")))
 
@@ -704,7 +704,6 @@ func (a *App) ScheduleQuarterFair(quarter string, year int, fairness int, minimu
 					log.Printf("Could not query unavailable members %v\n", err)
 					continue
 				}
-				defer rows.Close()
 
 				var unavailableMembers []string
 				for rows.Next() {
@@ -715,6 +714,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int, fairness int, minimu
 					}
 					unavailableMembers = append(unavailableMembers, unavailableMember)
 				}
+				rows.Close()
 
 				problemsPerSlot = append(problemsPerSlot, fmt.Sprintf("%s %s: %s missing: [%s]", serviceDateShort, slotType, g.Name, strings.Join(unavailableMembers, ";")))
 
@@ -770,16 +770,6 @@ func (a *App) ScheduleQuarterFair(quarter string, year int, fairness int, minimu
 
 		sort.Slice(eligibleGroups, groupSorter(eligibleGroups))
 		sort.Slice(lastResortGroups, groupSorter(lastResortGroups))
-
-		// fmt.Printf("Slot %s %s eligible:\n", serviceDateShort, slotType)
-		// for _, g := range eligibleGroups {
-		// 	fmt.Printf("  %s: QS=%d S=%d lastSlot=%v\n",
-		// 		g.Name, g.QuarterServiceCount, g.ServiceCount, g.LastSlot)
-		// }
-		// for _, g := range lastResortGroups {
-		// 	fmt.Printf("  %s: QS=%d S=%d lastSlot=%v(last resort)\n",
-		// 		g.Name, g.QuarterServiceCount, g.ServiceCount, g.LastSlot)
-		// }
 
 		if len(eligibleGroups) == 0 && len(lastResortGroups) == 0 {
 			problemsPerSlot = append(problemsPerSlot, fmt.Sprintf("%s %s: No eligible or last resort groups", serviceDateShort, slotType))

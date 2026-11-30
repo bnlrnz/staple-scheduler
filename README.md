@@ -1,0 +1,98 @@
+# staple-scheduler
+
+Small Go web app for scheduling weekend and holiday church services
+("Stalldienst") among fixed groups of volunteers. One admin manages groups and
+members and generates a quarter schedule. Members mark availability through
+personal links.
+
+## Stack and layout
+
+- Go 1.22, Gin, SQLite (`mattn/go-sqlite3`), bcrypt, JWT (HS256).
+- `main.go` — HTTP handlers, schema, auth, startup.
+- `scheduler_fair.go` — fair assignment, stats, manual overrides.
+- `scheduling.go` — service-day generation and quarter helpers.
+- `holidays.go` — Saxony holiday API and fallback map.
+- `auth/` — JWT and admin middleware.
+- `templates/` — HTML shells; pages talk to the JSON API.
+- `scheduling_test.go` — helper tests plus a scheduler regression test.
+
+## Data model
+
+- `groups` — name, serves Saturday/Sunday/holiday.
+- `members` — one group per member, plus a `nonce` that is the personal link credential.
+- `service_days` — generated weekend/holiday dates, with quarter.
+- `service_slots` — morning/evening per day, assigned group, `skip_slot` for manual locks.
+- `member_availability` — per member/slot status. Unmarked means available.
+- `admin` — bcrypt password.
+
+## Runtime
+
+- Listens on `127.0.0.1:$STAPLE_SCHEDULER_PORT` (default `8080`). Put a TLS proxy in front.
+- The database is `./staple-scheduler.db`, relative to the working directory.
+  SQLite runs with WAL, a 5 s busy timeout, and foreign keys enabled.
+- Required environment:
+  - `STAPLE_SCHEDULER_JWT_SECRET` — at least 32 characters.
+  - `STAPLE_SCHEDULER_ADMIN_PASSWORD` — applied on every start; required on first start.
+- Optional: `STAPLE_SCHEDULER_PORT`.
+
+## Run locally
+
+```bash
+nix develop
+export STAPLE_SCHEDULER_JWT_SECRET="$(head -c 32 /dev/urandom | base64)"
+export STAPLE_SCHEDULER_ADMIN_PASSWORD=change-me
+go run .
+```
+
+Open <http://127.0.0.1:8080/login>. Run from the repo root so `./templates` is found.
+
+## API surface
+
+- Public: `/login`, `/auth/login`, `/links`, `/groups`,
+  `/groups/:group_id/members`, `/holidays`, `/member/:member_id/:nonce`
+  (plus `/availability` GET/POST), `/health`.
+- Admin (HTTP-only `authToken` cookie): `/admin/...` for groups, members,
+  dashboard, schedule run/details/stats/print, manual assign and skip.
+
+## Scheduling
+
+- Service days are generated for weekends and Saxony holidays for the current
+  year and the next two.
+- Availability closes at Q1 Dec 1 (previous year), Q2 Mar 1, Q3 Jun 1, Q4 Sep 1.
+  The member page shows the last editable day.
+- A run clears non-locked assignments for the quarter, scores groups by quarter
+  load, overall load, recency, and holiday load, then writes all assignments in
+  one transaction. Manually chosen slots are locked (`skip_slot=1`) and left alone.
+- Unmarked availability counts as available.
+
+## Deployment
+
+- The Nix package is in `flake.nix`; the systemd and Caddy config lives in the
+  separate `nixos-config` repo (`modules/services/staple-scheduler.nix`).
+- State is kept in `/var/lib/staple-scheduler`. The module creates
+  `/var/lib/staple-scheduler/env` on first start, sets `WorkingDirectory`, and
+  backs up the database before a new package starts.
+- Caddy terminates TLS for `stalldienst.b3lo.de` and proxies to the loopback port.
+- After a git history rewrite, run `nix flake update staple-scheduler` and reset
+  existing clones; old revision hashes no longer exist.
+
+## CI
+
+`.github/workflows/ci.yml` runs on pull requests and pushes:
+
+1. `gofmt` check
+2. `go vet ./...`
+3. `go test ./...`
+4. `go build ./...`
+5. `nix build .#default`
+
+`main` requires a pull request and both checks.
+
+## Scope and limits
+
+- One admin, one parish, one SQLite instance. Not multi-tenant or multi-admin.
+- Public member links are intentional: anyone with a member's nonce can change
+  that member's availability.
+- No email or push notifications; the links page is the distribution mechanism.
+- The holiday fallback only covers 2024–2026; the API is the source of truth.
+- SQLite fits a single host. Run one process.

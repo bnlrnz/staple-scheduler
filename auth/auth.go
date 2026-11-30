@@ -14,8 +14,9 @@ func AdminAuth() gin.HandlerFunc {
 			authHeader := c.GetHeader("Authorization")
 			if authHeader == "" {
 				// If browser (Accept: text/html), redirect to login
-				if strings.Contains(c.GetHeader("Accept"), "*/*") {
+				if strings.Contains(c.GetHeader("Accept"), "text/html") {
 					c.Redirect(http.StatusFound, "/login")
+					c.Abort()
 					return
 				}
 				// Otherwise API call → JSON error
@@ -37,6 +38,7 @@ func AdminAuth() gin.HandlerFunc {
 		if err != nil {
 			if strings.Contains(c.GetHeader("Accept"), "text/html") {
 				c.Redirect(http.StatusFound, "/login")
+				c.Abort()
 				return
 			}
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid token"})
