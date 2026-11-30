@@ -152,8 +152,8 @@
 
             const errorDiv = document.getElementById("error");
             const submitBtn = document.getElementById("submitBtn");
-            submitBtn.disable = true;
-            setTimeout(() => submitBtn.disable = false, 2000);
+            submitBtn.disabled = true;
+            setTimeout(() => submitBtn.disabled = false, 2000);
 
             const username = document.getElementById("username").value;
             const password = document.getElementById("password").value;
@@ -167,13 +167,7 @@
                 });
                 
                 if (response.ok) {
-                    const data = await response.json();
-                    const token = data.token;
-                    
-                    // Store token in localStorage
-                    localStorage.setItem("authToken", token);
-                    
-                    // Redirect to dashboard
+                    // Redirect to dashboard; the auth token is in an HTTP-only cookie.
                     window.location.href = "/admin";
                 }else{
                     const data = await response.json();

@@ -23,11 +23,12 @@ type Holiday struct {
 // FetchSaxonyHolidays fetches holidays from the API for given years
 func FetchSaxonyHolidays(years []int) (map[string]string, error) {
 	holidays := make(map[string]string)
+	client := &http.Client{Timeout: 10 * time.Second}
 
 	for _, year := range years {
 		url := fmt.Sprintf("https://get.api-feiertage.de/?years=%d&states=sn", year)
 
-		resp, err := http.Get(url)
+		resp, err := client.Get(url)
 		if err != nil {
 			return nil, fmt.Errorf("failed to fetch holidays for year %d: %v", year, err)
 		}
@@ -81,7 +82,7 @@ func FetchSaxonyHolidays(years []int) (map[string]string, error) {
 // Initialize holidays from API on startup
 func (a *App) InitializeHolidays() error {
 	currentYear := time.Now().Year()
-	years := []int{currentYear, currentYear + 1}
+	years := []int{currentYear, currentYear + 1, currentYear + 2}
 
 	holidays, err := FetchSaxonyHolidays(years)
 	if err != nil {
@@ -96,7 +97,8 @@ func (a *App) InitializeHolidays() error {
 	return nil
 }
 
-// Fallback holidays if API is unavailable
+// Fallback holidays if API is unavailable.
+// shortcut: only covers 2024-2026; the API is the source of truth.
 func fallbackSaxonyHolidays() map[string]string {
 	return map[string]string{
 		"2024-01-01": "Neujahr",

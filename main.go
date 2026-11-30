@@ -11,6 +11,7 @@ import (
 	"staple-scheduler/auth"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -27,7 +28,6 @@ type Group struct {
 	ServesSaturday bool   `json:"serves_saturday"`
 	ServesSunday   bool   `json:"serves_sunday"`
 	ServesHoliday  bool   `json:"serves_holiday"`
-	LeaderID       string `json:"leader_id,omitempty"`
 	CreatedAt      string `json:"created_at"`
 	UpdatedAt      string `json:"updated_at"`
 }
@@ -42,41 +42,24 @@ type Member struct {
 	UpdatedAt  string `json:"updated_at"`
 }
 
-type ServiceDay struct {
-	ServiceDayID string `json:"service_day_id"`
-	ServiceDate  string `json:"service_date"`
-	DayName      string `json:"day_name"`
-	Quarter      string `json:"quarter"`
-	IsSpecial    bool   `json:"is_special"`
-	SpecialName  string `json:"special_name,omitempty"`
-}
-
-type ServiceSlot struct {
-	SlotID          string         `json:"slot_id"`
-	ServiceDayID    string         `json:"service_day_id"`
-	SlotType        string         `json:"slot_type"`
-	SlotName        string         `json:"slot_name"`
-	AssignedGroupID sql.NullString `json:"assigned_group_id,omitempty"`
-}
-
-type MemberAvailability struct {
-	AvailabilityID string `json:"availability_id"`
-	MemberID       string `json:"member_id"`
-	SlotID         string `json:"slot_id"`
-	Status         string `json:"status"` // available, unavailable, maybe
-	MarkedAt       string `json:"marked_at"`
-}
-
 // App context
 type App struct {
-	db       *sql.DB
-	holidays map[string]string
+	db          *sql.DB
+	holidays    map[string]string
+	loginMu     sync.Mutex
+	loginLimits map[string]*loginLimit
+}
+
+// shortcut: in-memory login limit, resets on restart; enough for one admin.
+type loginLimit struct {
+	count int
+	reset time.Time
 }
 
 // Initialize database
 func (a *App) InitDB(dbPath string) error {
 	var err error
-	a.db, err = sql.Open("sqlite3", dbPath+"?_foreign_keys=on")
+	a.db, err = sql.Open("sqlite3", dbPath+"?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000")
 	if err != nil {
 		return err
 	}
@@ -89,7 +72,6 @@ func (a *App) InitDB(dbPath string) error {
 		serves_saturday BOOLEAN NOT NULL DEFAULT 1,
 		serves_sunday BOOLEAN NOT NULL DEFAULT 1,
 		serves_holiday BOOLEAN NOT NULL DEFAULT 0,
-		leader_member_id TEXT,
 		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 		updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 	);
@@ -137,15 +119,6 @@ func (a *App) InitDB(dbPath string) error {
 		FOREIGN KEY(member_id) REFERENCES members(member_id) ON DELETE CASCADE,
 		FOREIGN KEY(slot_id) REFERENCES service_slots(slot_id) ON DELETE CASCADE,
 		UNIQUE(member_id, slot_id)
-	);
-
-	CREATE TABLE IF NOT EXISTS scheduling_deadlines (
-		deadline_id TEXT PRIMARY KEY,
-		quarter TEXT NOT NULL UNIQUE,
-		deadline_date DATE NOT NULL,
-		scheduling_year INTEGER NOT NULL,
-		is_completed BOOLEAN DEFAULT 0,
-		created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 	);
 
 	CREATE TABLE IF NOT EXISTS admin (
@@ -208,7 +181,53 @@ type LoginRequest struct {
 	Password string `json:"password" binding:"required"`
 }
 
+// clientIP uses the last X-Forwarded-For entry, which is the address Caddy
+// appended. Earlier entries can be supplied by the client.
+func clientIP(c *gin.Context) string {
+	if xff := c.GetHeader("X-Forwarded-For"); xff != "" {
+		parts := strings.Split(xff, ",")
+		return strings.TrimSpace(parts[len(parts)-1])
+	}
+	return c.ClientIP()
+}
+
+const (
+	maxLoginAttempts = 10
+	loginWindow      = 5 * time.Minute
+)
+
+func (a *App) allowLogin(ip string) bool {
+	a.loginMu.Lock()
+	defer a.loginMu.Unlock()
+	if a.loginLimits == nil {
+		a.loginLimits = make(map[string]*loginLimit)
+	}
+	now := time.Now()
+	l := a.loginLimits[ip]
+	if l == nil || now.After(l.reset) {
+		l = &loginLimit{reset: now.Add(loginWindow)}
+		a.loginLimits[ip] = l
+	}
+	if l.count >= maxLoginAttempts {
+		return false
+	}
+	l.count++
+	return true
+}
+
+func (a *App) loginOK(ip string) {
+	a.loginMu.Lock()
+	delete(a.loginLimits, ip)
+	a.loginMu.Unlock()
+}
+
 func (a *App) Login(c *gin.Context) {
+	ip := clientIP(c)
+	if !a.allowLogin(ip) {
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "too many attempts, try again later"})
+		return
+	}
+
 	var req LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -228,6 +247,7 @@ func (a *App) Login(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
 		return
 	}
+	a.loginOK(ip)
 
 	token, err := auth.GenerateToken(req.Username, 15*time.Minute)
 	if err != nil {
@@ -235,11 +255,13 @@ func (a *App) Login(c *gin.Context) {
 		return
 	}
 
-	// Set HTTP-only cookie (browser sends automatically with every request)
-	c.SetCookie("authToken", token, 15*60, "/", "", false, true)
-	// Parameters: name, value, maxAge(seconds), path, domain, secure, httpOnly
+	// Set HTTP-only cookie (browser sends automatically with every request).
+	// Caddy terminates TLS, so also trust its X-Forwarded-Proto header.
+	secure := c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https"
+	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetCookie("authToken", token, 15*60, "/", "", secure, true)
 
-	c.JSON(http.StatusOK, gin.H{"token": token})
+	c.JSON(http.StatusOK, gin.H{"message": "logged in"})
 }
 
 // Handler: Create Group (Admin)
@@ -288,26 +310,6 @@ func (a *App) AddMember(c *gin.Context) {
 		return
 	}
 
-	// If setting as leader, check if group already has a leader
-	// if req.IsLeader {
-	// 	var existingLeader string
-	// 	err := a.db.QueryRow(
-	// 		"SELECT member_id FROM members WHERE group_id = ? AND is_leader = 1 LIMIT 1",
-	// 		req.GroupID,
-	// 	).Scan(&existingLeader)
-
-	// 	if err == nil {
-	// 		// Leader already exists
-	// 		c.JSON(http.StatusConflict, gin.H{"error": "Group already has a leader. Remove the current leader first."})
-	// 		return
-	// 	} else if err != sql.ErrNoRows {
-	// 		// Other database error
-	// 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Database error"})
-	// 		return
-	// 	}
-	// }
-
-	// No leader exists, proceed
 	memberID := uuid.New().String()
 	nonce := GenerateNonce(memberID + req.MemberName)
 
@@ -405,17 +407,7 @@ func (a *App) DeleteGroup(c *gin.Context) {
 		return
 	}
 
-	_, err = a.db.Exec(
-		"DELETE FROM members WHERE group_id = ?",
-		groupID,
-	)
-
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete members"})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "Member deleted successfully"})
+	c.JSON(http.StatusOK, gin.H{"message": "Group deleted successfully"})
 }
 
 // Handler: Remove member leader status
@@ -428,7 +420,7 @@ func (a *App) RemoveLeader(c *gin.Context) {
 	)
 
 	if err != nil {
-		fmt.Println("Failed to remove leader status:", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to remove leader status"})
 		return
 	}
 
@@ -438,14 +430,13 @@ func (a *App) RemoveLeader(c *gin.Context) {
 // Handler: Get all groups (Admin - FIXED)
 func (a *App) GetGroups(c *gin.Context) {
 	rows, err := a.db.Query(
-		`SELECT group_id, group_name, serves_saturday, serves_sunday, serves_holiday, leader_member_id, created_at, updated_at 
+		`SELECT group_id, group_name, serves_saturday, serves_sunday, serves_holiday, created_at, updated_at 
 		 FROM groups 
 		 ORDER BY group_name`,
 	)
 
 	if err != nil {
-		fmt.Printf("DEBUG: Query error %v\n", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch groups: " + err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch groups"})
 		return
 	}
 	defer rows.Close()
@@ -454,26 +445,16 @@ func (a *App) GetGroups(c *gin.Context) {
 
 	for rows.Next() {
 		var g Group
-		var leaderID sql.NullString // Use pointer to handle NULL
 
-		if err := rows.Scan(&g.GroupID, &g.GroupName, &g.ServesSaturday, &g.ServesSunday, &g.ServesHoliday, &leaderID, &g.CreatedAt, &g.UpdatedAt); err != nil {
-			fmt.Printf("DEBUG: Scan error %v\n", err)
+		if err := rows.Scan(&g.GroupID, &g.GroupName, &g.ServesSaturday, &g.ServesSunday, &g.ServesHoliday, &g.CreatedAt, &g.UpdatedAt); err != nil {
 			continue
-		}
-
-		// Assign pointer value to struct
-		if leaderID.Valid {
-			g.LeaderID = leaderID.String
-		} else {
-			g.LeaderID = ""
 		}
 
 		groups = append(groups, g)
 	}
 
 	if err := rows.Err(); err != nil {
-		fmt.Printf("DEBUG: rows.Err %v\n", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Error iterating rows: " + err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Error iterating rows"})
 		return
 	}
 
@@ -557,8 +538,6 @@ func (a *App) MarkAvailability(c *gin.Context) {
 	}
 
 	deadline, _ := time.Parse("2006-01-02", fmt.Sprintf("%d-%02d-%02d", deadlineYear, deadlineMonth, deadlineDay))
-
-	fmt.Println(deadline)
 
 	if time.Now().After(deadline) {
 		c.JSON(http.StatusForbidden, gin.H{"error": fmt.Sprintf("deadline for %s %d (%d-%02d-%02d) passed",
@@ -807,7 +786,9 @@ func main() {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
 
-	router.NoRoute(LoginPage)
+	router.NoRoute(func(c *gin.Context) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+	})
 
 	port := os.Getenv("STAPLE_SCHEDULER_PORT")
 	if port == "" {
@@ -818,7 +799,7 @@ func main() {
 	log.Printf("Admin panel: http://localhost:%s/admin", port)
 	log.Printf("Member panel: http://localhost:%s/member/{memberid}/{nonce}", port)
 
-	if err := router.Run(":" + port); err != nil {
+	if err := router.Run("127.0.0.1:" + port); err != nil {
 		log.Fatalf("Server failed: %v", err)
 	}
 }
