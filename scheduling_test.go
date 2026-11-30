@@ -1,0 +1,137 @@
+package main
+
+import (
+	"testing"
+	"time"
+)
+
+func timeDate(t *testing.T, year, month, day int) time.Time {
+	t.Helper()
+	return time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.UTC)
+}
+
+func TestGetQuarter(t *testing.T) {
+	cases := []struct {
+		month int
+		want  string
+	}{
+		{1, "Q1"},
+		{3, "Q1"},
+		{4, "Q2"},
+		{6, "Q2"},
+		{7, "Q3"},
+		{9, "Q3"},
+		{10, "Q4"},
+		{12, "Q4"},
+	}
+
+	for _, c := range cases {
+		got := getQuarter(timeDate(t, 2026, c.month, 15))
+		if got != c.want {
+			t.Errorf("getQuarter(month %d) = %q, want %q", c.month, got, c.want)
+		}
+	}
+}
+
+func TestGetQuarterBefore(t *testing.T) {
+	cases := []struct {
+		quarter  string
+		year     int
+		wantQ    string
+		wantYear int
+	}{
+		{"Q1", 2026, "Q4", 2025},
+		{"Q2", 2026, "Q1", 2026},
+		{"Q3", 2026, "Q2", 2026},
+		{"Q4", 2026, "Q3", 2026},
+	}
+
+	for _, c := range cases {
+		gotQ, gotYear := getQuarterBefore(c.quarter, c.year)
+		if gotQ != c.wantQ || gotYear != c.wantYear {
+			t.Errorf("getQuarterBefore(%q, %d) = (%q, %d), want (%q, %d)",
+				c.quarter, c.year, gotQ, gotYear, c.wantQ, c.wantYear)
+		}
+	}
+}
+
+func TestShiftEnd(t *testing.T) {
+	cases := []struct {
+		name string
+		in   []string
+		x    int
+		want []string
+	}{
+		{"negative index leaves slice unchanged", []string{"a", "b", "c"}, -1, []string{"a", "b", "c"}},
+		{"last index leaves slice unchanged", []string{"a", "b", "c"}, 2, []string{"a", "b", "c"}},
+		{"index past end leaves slice unchanged", []string{"a", "b", "c"}, 5, []string{"a", "b", "c"}},
+		{"first element moves to end", []string{"a", "b", "c"}, 0, []string{"b", "c", "a"}},
+		{"middle element moves to end", []string{"a", "b", "c", "d"}, 1, []string{"a", "c", "d", "b"}},
+		{"single element is unchanged", []string{"a"}, 0, []string{"a"}},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := shiftEnd(c.in, c.x)
+			if len(got) != len(c.want) {
+				t.Fatalf("shiftEnd() returned %d elements, want %d", len(got), len(c.want))
+			}
+			for i := range c.want {
+				if got[i] != c.want[i] {
+					t.Fatalf("shiftEnd() = %v, want %v", got, c.want)
+				}
+			}
+		})
+	}
+}
+
+func TestCheckIfHoliday(t *testing.T) {
+	app := &App{
+		holidays: map[string]string{
+			"2026-12-25": "1. Weihnachtstag",
+		},
+	}
+
+	isHoliday, name := app.checkIfHoliday(timeDate(t, 2026, 12, 25))
+	if !isHoliday || name != "1. Weihnachtstag" {
+		t.Errorf("checkIfHoliday(2026-12-25) = (%v, %q), want (true, %q)",
+			isHoliday, name, "1. Weihnachtstag")
+	}
+
+	isHoliday, name = app.checkIfHoliday(timeDate(t, 2026, 12, 24))
+	if isHoliday || name != "" {
+		t.Errorf("checkIfHoliday(2026-12-24) = (%v, %q), want (false, %q)",
+			isHoliday, name, "")
+	}
+}
+
+func TestGetGroupIdByName(t *testing.T) {
+	groups := []*GroupInfo{
+		{ID: "group-1", Name: "Gruppe Nord"},
+		{ID: "group-2", Name: "Gruppe Süd"},
+	}
+
+	if got := GetGroupIdByName(groups, "Gruppe Süd"); got != "group-2" {
+		t.Errorf("GetGroupIdByName() = %q, want %q", got, "group-2")
+	}
+	if got := GetGroupIdByName(groups, "missing"); got != "" {
+		t.Errorf("GetGroupIdByName() = %q, want empty string", got)
+	}
+}
+
+func TestFallbackSaxonyHolidays(t *testing.T) {
+	holidays := fallbackSaxonyHolidays()
+
+	if len(holidays) == 0 {
+		t.Fatal("fallbackSaxonyHolidays() returned no holidays")
+	}
+	for date, name := range holidays {
+		if name == "" {
+			t.Errorf("holiday %q has an empty name", date)
+		}
+	}
+	if got := holidays["2026-10-03"]; got != "Tag der deutschen Einheit" {
+		t.Errorf("fallback holiday for 2026-10-03 = %q, want %q",
+			got, "Tag der deutschen Einheit")
+	}
+}

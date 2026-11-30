@@ -24,6 +24,10 @@ profile.cov
 go.work
 go.work.sum
 
+# Nix build output
+result
+result-*
+
 # env file
 .env
 
