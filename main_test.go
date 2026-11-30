@@ -55,6 +55,19 @@ func TestLoginRejectsWrongPassword(t *testing.T) {
 	}
 }
 
+func TestRootRedirect(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.GET("/", rootRedirect)
+
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+
+	if w.Code != http.StatusFound || w.Header().Get("Location") != "/admin" {
+		t.Fatalf("got %d %q, want 302 /admin", w.Code, w.Header().Get("Location"))
+	}
+}
+
 func TestLoginLimit(t *testing.T) {
 	app := &App{}
 	for i := 0; i < maxLoginAttempts; i++ {
