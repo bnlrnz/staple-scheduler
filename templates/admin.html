@@ -1039,7 +1039,7 @@
                                     </select>
                                 </td>
                                 <td style="padding: 8px; font-size: 13px;">${membersList}</td>
-                                <td style="padding: 8px; font-size: 16px;"><input type="checkbox" id="${slot.slot_id}" onclick="toggleSkip(this)" ${slot.skip_slot ? `checked class="badge-checkbox skip"` : `class="badge-checkbox"`}></td>
+                                <td style="padding: 8px; font-size: 16px;"><input type="checkbox" id="${slot.slot_id}" data-assigned="${slot.assigned_group_id || ''}" onclick="toggleSkip(this)" ${slot.skip_slot ? `checked class="badge-checkbox skip"` : `class="badge-checkbox"`}></td>
                             `;
                             tbody.appendChild(row);
                         });
@@ -1417,6 +1417,11 @@
             }
 
             async function toggleSkip(element) {
+                if (element.checked && !element.dataset.assigned) {
+                    element.checked = false;
+                    alert('Assign a group before locking this slot.');
+                    return;
+                }
                 slotId = element.id
                 try {
                     const response = await fetch(`${API_BASE}/admin/schedule/assign/skip/${slotId}`, {

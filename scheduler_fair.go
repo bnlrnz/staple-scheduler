@@ -366,8 +366,16 @@ func (a *App) ScheduleQuarterFair(quarter string, year int, fairness int, minimu
 	var problems []string
 	yearStr := strconv.Itoa(year) // Convert year to string for SQL comparison
 
+	// One transaction for the whole run: a failed run must not leave the
+	// quarter half-assigned and the previous schedule deleted.
+	tx, err := a.db.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
 	// Clear existing assignments for this quarter
-	_, err := a.db.Exec(
+	_, err = tx.Exec(
 		`UPDATE service_slots SET assigned_group_id = NULL 
 		WHERE service_day_id IN (
 		 	SELECT service_day_id FROM service_days 
@@ -558,6 +566,15 @@ func (a *App) ScheduleQuarterFair(quarter string, year int, fairness int, minimu
 
 		if skipSlot {
 			aassignedGroup := groupMap[slot["assigned_group_id"].(string)]
+			if aassignedGroup == nil {
+				// A locked slot with no group (never assigned, or its group was
+				// deleted). Unlock it instead of dereferencing nil.
+				problems = append(problems, fmt.Sprintf("%s %s: locked slot had no group, unlocked", serviceDateShort, slotType))
+				if _, err := tx.Exec("UPDATE service_slots SET skip_slot = 0 WHERE slot_id = ?", slotID); err != nil {
+					return nil, err
+				}
+				continue
+			}
 			// Update the group's counts in memory
 			aassignedGroup.ServiceCount++
 			aassignedGroup.QuarterServiceCount++
@@ -767,7 +784,9 @@ func (a *App) ScheduleQuarterFair(quarter string, year int, fairness int, minimu
 		if len(eligibleGroups) == 0 && len(lastResortGroups) == 0 {
 			problemsPerSlot = append(problemsPerSlot, fmt.Sprintf("%s %s: No eligible or last resort groups", serviceDateShort, slotType))
 			// TODO: this is kinda hacky, we should have some way of representing a unsassigned slot
-			a.db.Exec("UPDATE service_slots SET assigned_group_id = NULL, problems = ? WHERE slot_id = ?", strings.Join(problemsPerSlot, ";"), slotID)
+			if _, err := tx.Exec("UPDATE service_slots SET assigned_group_id = NULL, problems = ? WHERE slot_id = ?", strings.Join(problemsPerSlot, ";"), slotID); err != nil {
+				return nil, err
+			}
 			continue
 		}
 
@@ -780,30 +799,34 @@ func (a *App) ScheduleQuarterFair(quarter string, year int, fairness int, minimu
 		} else {
 			assignedGroup = eligibleGroups[0]
 		}
-		_, err = a.db.Exec(
+		_, err = tx.Exec(
 			"UPDATE service_slots SET assigned_group_id = ?, problems = ? WHERE slot_id = ?", // also delete any problems
 			assignedGroup.ID, strings.Join(problemsPerSlot, ";"), slotID,
 		)
-
-		if err == nil {
-			// Update the group's counts in memory
-			assignedGroup.ServiceCount++
-			assignedGroup.QuarterServiceCount++
-			if isSpecial {
-				assignedGroup.HolidayCount++
-			}
-			if slotType == "morning" {
-				assignedGroup.MorningCount++
-			}
-			if slotType == "evening" {
-				assignedGroup.EveningCount++
-			}
-			assignedGroup.LastSlot = slot_count + 1 // starting at 0 would confuse
+		if err != nil {
+			return nil, err
 		}
+
+		// Update the group's counts in memory
+		assignedGroup.ServiceCount++
+		assignedGroup.QuarterServiceCount++
+		if isSpecial {
+			assignedGroup.HolidayCount++
+		}
+		if slotType == "morning" {
+			assignedGroup.MorningCount++
+		}
+		if slotType == "evening" {
+			assignedGroup.EveningCount++
+		}
+		assignedGroup.LastSlot = slot_count + 1 // starting at 0 would confuse
 
 		problems = append(problems, problemsPerSlot...)
 	}
 
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
 	return problems, nil
 }
 

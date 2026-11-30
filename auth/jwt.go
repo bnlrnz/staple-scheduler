@@ -7,7 +7,13 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-var jwtSecret = []byte("your-secret-key-change-this")
+var jwtSecret []byte
+
+// Init sets the signing key. Call it once at startup with a secret from the
+// environment; the key is deliberately not compiled into the binary.
+func Init(secret string) {
+	jwtSecret = []byte(secret)
+}
 
 func GenerateToken(userID string, expiresIn time.Duration) (string, error) {
 	claims := CustomClaims{

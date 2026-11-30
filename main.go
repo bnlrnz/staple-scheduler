@@ -76,7 +76,7 @@ type App struct {
 // Initialize database
 func (a *App) InitDB(dbPath string) error {
 	var err error
-	a.db, err = sql.Open("sqlite3", dbPath)
+	a.db, err = sql.Open("sqlite3", dbPath+"?_foreign_keys=on")
 	if err != nil {
 		return err
 	}
@@ -172,18 +172,29 @@ func (a *App) InitDB(dbPath string) error {
 		a.GenerateServiceDaysIfNotExist(year)
 	}
 
-	// TODO: remove/secure in production
-	hash, err := bcrypt.GenerateFromPassword([]byte("fn9823sgAJKd019jÖP=!I0fAHFxn9<hnxra<pf"), bcrypt.DefaultCost)
-	if err != nil {
+	// The admin password comes from the environment so it is never stored in
+	// the repo. If it is set, it is applied on every start (password rotation).
+	password := os.Getenv("STAPLE_SCHEDULER_ADMIN_PASSWORD")
+	if password != "" {
+		hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+		if err != nil {
+			return err
+		}
+		_, err = a.db.Exec(`
+            INSERT INTO admin (admin_id, password) VALUES ('admin', ?)
+            ON CONFLICT(admin_id) DO UPDATE SET password = excluded.password
+        `, string(hash))
 		return err
 	}
 
-	// 2. Insert or update admin row
-	_, err = a.db.Exec(`
-        INSERT OR IGNORE INTO admin (admin_id, password)
-        VALUES ($1, $2)
-    `, "admin", string(hash))
-	return err
+	var adminCount int
+	if err := a.db.QueryRow(`SELECT COUNT(*) FROM admin`).Scan(&adminCount); err != nil {
+		return err
+	}
+	if adminCount == 0 {
+		return fmt.Errorf("no admin account: set STAPLE_SCHEDULER_ADMIN_PASSWORD on first start")
+	}
+	return nil
 }
 
 // Generate nonce for member access
@@ -209,6 +220,11 @@ func (a *App) Login(c *gin.Context) {
 	err := a.db.QueryRow(`SELECT password FROM admin WHERE admin_id = $1`, req.Username).
 		Scan(&storedHash)
 	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
+		return
+	}
+
+	if bcrypt.CompareHashAndPassword([]byte(storedHash), []byte(req.Password)) != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
 		return
 	}
@@ -727,6 +743,13 @@ func main() {
 		log.Fatalf("Failed to initialize database: %v", err)
 	}
 	defer app.db.Close()
+
+	// The signing key must come from the environment; it is not in the repo.
+	jwtSecret := os.Getenv("STAPLE_SCHEDULER_JWT_SECRET")
+	if len(jwtSecret) < 32 {
+		log.Fatal("STAPLE_SCHEDULER_JWT_SECRET must be set to at least 32 characters")
+	}
+	auth.Init(jwtSecret)
 
 	// Setup Gin router
 	router := gin.Default()
