@@ -172,6 +172,7 @@
         </table>
     </div>
 
+    <script src="/static/common.js"></script>
     <script>
         // Get quarter and year from URL
         const pathParts = window.location.pathname.split('/');
@@ -208,7 +209,10 @@
                     if (!membersResponse.ok) throw new Error('Failed to load group members');
                     members = await membersResponse.json() || [];
                     members = members.sort((a, b) => { return (a['is_leader'] === b['is_leader']) ? 0 : a['is_leader'] ? -1 : 1; })
-                    const membersString = members.map((e, i) => { return e['is_leader'] ? "<span style='font-weight: bold;'>" + e['member_name'] + "</span>" : e['member_name'] });
+                    const membersString = members.map((e, i) => {
+                        const name = escapeHtml(e['member_name']);
+                        return e['is_leader'] ? "<span style='font-weight: bold;'>" + name + "</span>" : name;
+                    });
                     group['members'] = membersString.join(", ");
                 }
 
@@ -225,7 +229,7 @@
 
         function displayError(message) {
             const errorDiv = document.getElementById('errorMessage');
-            errorDiv.innerHTML = `<div class="error">${message}</div>`;
+            errorDiv.innerHTML = `<div class="error">${escapeHtml(message)}</div>`;
             document.getElementById('loadingMessage').style.display = 'none';
         }
 
@@ -295,7 +299,8 @@
                                 // get names
                                 missingNames = problem.substring(problem.indexOf("[") + 1, problem.lastIndexOf("]")).split(";")
                                 missingNames.forEach(name => {
-                                    morningGroup.members = morningGroup.members.replace(name, "<span class='missing-member'>" + name + "</span>")
+                                    const safeName = escapeHtml(name);
+                                    morningGroup.members = morningGroup.members.replace(safeName, "<span class='missing-member'>" + safeName + "</span>")
                                 });
                             }
                         }
@@ -304,7 +309,7 @@
 
                 let morningGroupShort = null;
                 if (morningGroup) {
-                    morningGroupShort = morningGroup.group_name.replace("Gruppe ", "");
+                    morningGroupShort = escapeHtml(morningGroup.group_name.replace("Gruppe ", ""));
                 } else {
                     morningGroupShort = "-";
                 }
@@ -326,7 +331,8 @@
                                 // get names
                                 missingNames = problem.substring(problem.indexOf("[") + 1, problem.lastIndexOf("]")).split(";")
                                 missingNames.forEach(name => {
-                                    eveningGroup.members = eveningGroup.members.replace(name, "<span class='missing-member'>" + name + "</span>")
+                                    const safeName = escapeHtml(name);
+                                    eveningGroup.members = eveningGroup.members.replace(safeName, "<span class='missing-member'>" + safeName + "</span>")
                                 });
                             }
                         }
@@ -335,13 +341,13 @@
 
                 let eveningGroupShort = null;
                 if (eveningGroup) {
-                    eveningGroupShort = eveningGroup.group_name.replace("Gruppe ", "");
+                    eveningGroupShort = escapeHtml(eveningGroup.group_name.replace("Gruppe ", ""));
                 } else {
                     eveningGroupShort = "-";
                 }
 
                 if (dayData.isSpecial && dayData.specialName) {
-                    formattedDate = formattedDate + " <span style='color: grey;font-size:10px;'>" + dayData.specialName + "</span>";
+                    formattedDate = formattedDate + " <span style='color: grey;font-size:10px;'>" + escapeHtml(dayData.specialName) + "</span>";
                 }
 
                 const row = document.createElement('tr');
@@ -351,13 +357,13 @@
     <td>${eveningGroupShort}</td>
     <td>
         <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;">
-            <span>${morningGroup ? morningGroup.group_name : "-"}</span>
+            <span>${morningGroup ? escapeHtml(morningGroup.group_name) : "-"}</span>
             ${morningGroup ? `<span style="color: grey; font-size: 10px; text-align: right;">${morningGroup.members}</span>` : ""}
         </div>
     </td>
     <td>
         <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;">
-            <span>${eveningGroup ? eveningGroup.group_name : "-"}</span>
+            <span>${eveningGroup ? escapeHtml(eveningGroup.group_name) : "-"}</span>
             ${eveningGroup ? `<span style="color: grey; font-size: 10px; text-align: right;">${eveningGroup.members}</span>` : ""}
         </div>
     </td>

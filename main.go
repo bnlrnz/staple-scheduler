@@ -734,6 +734,7 @@ func main() {
 	router := gin.Default()
 
 	router.LoadHTMLGlob("./templates/*.html")
+	router.Static("/static", "./static")
 
 	// Serve static files
 	router.GET("/login", LoginPage)

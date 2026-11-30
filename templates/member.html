@@ -339,6 +339,7 @@
         </div>
     </div>
 
+    <script src="/static/common.js"></script>
     <script>
         const API_BASE = '';
         let currentQuarter = null;
@@ -360,14 +361,6 @@
             return false;
         }
 
-        // Quarter configuration with deadline dates
-        const quarterConfig = {
-            'Q1': { deadlineMonth: 11, deadlineDay: 1 },
-            'Q2': { deadlineMonth: 2, deadlineDay: 1 },
-            'Q3': { deadlineMonth: 5, deadlineDay: 1 },
-            'Q4': { deadlineMonth: 8, deadlineDay: 1 }
-        };
-
         // Get current quarter
         function getCurrentQuarter() {
             const month = new Date().getMonth() + 1;
@@ -382,8 +375,6 @@
             const quarters = ['Q1', 'Q2', 'Q3', 'Q4'];
             const currentQuarter = getCurrentQuarter();
             const currentIndex = quarters.indexOf(currentQuarter);
-            
-            console.log("quarter: " + currentQuarter)
 
             const visible = [];
             for (let i = 0; i < 4; i++) {
@@ -410,15 +401,6 @@
                 return currentYear;
             } else {
                 return currentYear + 1;
-            }
-        }
-
-        // Calculate deadline year for a quarter
-        function getDeadlineYear(quarter, quarterYear) {
-            if (quarter === 'Q1') {
-                return quarterYear - 1;
-            } else {
-                return quarterYear;
             }
         }
 
@@ -615,7 +597,7 @@
            
             let holidayDisplay = '';
             if (holidayName) {
-                holidayDisplay = ` <span class="holiday-badge">🎉 ${holidayName}</span>`;
+                holidayDisplay = ` <span class="holiday-badge">🎉 ${escapeHtml(holidayName)}</span>`;
             }
 
             const frozenClass = isDeadlinePassed ? 'frozen' : '';

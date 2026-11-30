@@ -688,6 +688,7 @@
                 ✓ Copied to clipboard!
             </div>
 
+            <script src="/static/common.js"></script>
             <script>
                 const API_BASE = '';
 
@@ -723,7 +724,7 @@
                             html += `
                         <div class="group-card">
                             <div class="group-header">
-                                <div class="group-name">${group.group_name}</div>
+                                <div class="group-name">${escapeHtml(group.group_name)}</div>
                             </div>
 
                             ${members.length > 0 ? `
@@ -732,7 +733,7 @@
                                         <div class="member-row">
                                             <div class="member-info">
                                                 <div class="member-name">
-                                                    ${member.member_name} ${member.is_leader ? '👑' : ""}
+                                                    ${escapeHtml(member.member_name)} ${member.is_leader ? '👑' : ""}
                                                 </div>
                                             </div>
                                             <div class="member-actions">
@@ -760,44 +761,6 @@
 
                 let currentQuarter = null;
                 let currentQuarterYear = null;
-
-                // Quarter configuration with deadline dates
-                const quarterConfig = {
-                    'Q1': { deadlineMonth: 11, deadlineDay: 1 },
-                    'Q2': { deadlineMonth: 2, deadlineDay: 1 },
-                    'Q3': { deadlineMonth: 5, deadlineDay: 1 },
-                    'Q4': { deadlineMonth: 8, deadlineDay: 1 }
-                };
-
-                // Calculate deadline year for a quarter
-                function getDeadlineYear(quarter, quarterYear) {
-                    if (quarter === 'Q1') {
-                        return quarterYear - 1;
-                    } else {
-                        return quarterYear;
-                    }
-                }
-
-                // Find the next deadline that is still upcoming
-                function getNextDeadline() {
-                    const now = new Date();
-                    const year = now.getFullYear();
-                    const deadlines = [];
-
-                    for (const quarter in quarterConfig) {
-                        const config = quarterConfig[quarter];
-                        for (const quarterYear of [year - 1, year, year + 1]) {
-                            deadlines.push(new Date(
-                                getDeadlineYear(quarter, quarterYear),
-                                config.deadlineMonth,
-                                config.deadlineDay
-                            ));
-                        }
-                    }
-
-                    deadlines.sort((a, b) => a - b);
-                    return deadlines.find(deadline => deadline >= now);
-                }
 
                 window.onload = () => {
                     loadGroupsMinimal();

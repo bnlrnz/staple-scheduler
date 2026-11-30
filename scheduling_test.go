@@ -173,4 +173,16 @@ func TestFallbackSaxonyHolidays(t *testing.T) {
 		t.Errorf("fallback holiday for 2026-10-03 = %q, want %q",
 			got, "Tag der deutschen Einheit")
 	}
+	for _, tc := range []struct{ date, name string }{
+		{"2026-04-04", "langes Wochenende"},
+		{"2026-12-24", "Heiligabend"},
+		{"2027-03-26", "Karfreitag"},
+		{"2027-03-27", "langes Wochenende"},
+		{"2028-11-22", "Buß- und Bettag"},
+		{"2029-12-31", "Silvester"},
+	} {
+		if got := holidays[tc.date]; got != tc.name {
+			t.Errorf("fallback holiday for %s = %q, want %q", tc.date, got, tc.name)
+		}
+	}
 }
