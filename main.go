@@ -670,7 +670,15 @@ func (a *App) GetHolidays(c *gin.Context) {
 
 // Serve admin panel
 func serveAdminPanel(c *gin.Context) {
-	c.HTML(http.StatusOK, "admin.html", nil)
+	var expires int64
+	if v, ok := c.Get("tokenExpiresAt"); ok {
+		expires, _ = v.(int64)
+	}
+	c.HTML(http.StatusOK, "admin.html", gin.H{"token_expires_at": expires})
+}
+
+func rootRedirect(c *gin.Context) {
+	c.Redirect(http.StatusFound, "/admin")
 }
 
 // Handler for the printable schedule page - just renders the HTML template
@@ -737,6 +745,7 @@ func main() {
 	router.Static("/static", "./static")
 
 	// Serve static files
+	router.GET("/", rootRedirect)
 	router.GET("/login", LoginPage)
 	router.POST("/auth/login", app.Login)
 

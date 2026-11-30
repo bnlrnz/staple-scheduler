@@ -674,6 +674,7 @@
                 </div>
                 <div style="width: 50%;">
                     <button style="float: right;" class="button small" onclick="logout()">Logout</button>
+                    <span id="tokenCountdown" data-expires="{{.token_expires_at}}" style="float: right; margin-right: 10px; font-size: 12px; color: #666; line-height: 1.9;"></span>
                 </div>
             </div>
         </header>
@@ -846,6 +847,31 @@
                     localStorage.removeItem("authToken");
                     window.location.href = "/login";
                 }
+
+                // Show remaining admin token lifetime (JWT exp from the server).
+                (function tokenCountdown() {
+                    const el = document.getElementById('tokenCountdown');
+                    if (!el) return;
+                    const expires = parseInt(el.dataset.expires, 10);
+                    if (!expires || isNaN(expires)) return;
+
+                    const tick = () => {
+                        const remaining = expires - Math.floor(Date.now() / 1000);
+                        if (remaining <= 0) {
+                            el.textContent = 'Token abgelaufen';
+                            el.style.color = '#c00';
+                            window.location.href = '/login';
+                            return;
+                        }
+                        const minutes = Math.floor(remaining / 60);
+                        const seconds = String(remaining % 60).padStart(2, '0');
+                        el.textContent = `Token ${minutes}:${seconds}`;
+                        el.style.color = remaining <= 60 ? '#c00' : '#666';
+                    };
+
+                    tick();
+                    setInterval(tick, 1000);
+                })();
 
                 // ============ SCHEDULE MANAGEMENT ============
                 function runScheduler() {

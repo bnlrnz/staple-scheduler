@@ -47,6 +47,9 @@ func AdminAuth() gin.HandlerFunc {
 		}
 
 		c.Set("userID", claims.UserID)
+		if claims.ExpiresAt != nil {
+			c.Set("tokenExpiresAt", claims.ExpiresAt.Unix())
+		}
 		c.Next()
 	}
 }
