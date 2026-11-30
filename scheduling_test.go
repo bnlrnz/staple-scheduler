@@ -1,6 +1,8 @@
 package main
 
 import (
+	"database/sql"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -116,6 +118,43 @@ func TestGetGroupIdByName(t *testing.T) {
 	}
 	if got := GetGroupIdByName(groups, "missing"); got != "" {
 		t.Errorf("GetGroupIdByName() = %q, want empty string", got)
+	}
+}
+
+func TestScheduleQuarterFairUnlocksSkippedSlotWithoutGroup(t *testing.T) {
+	db, err := sql.Open("sqlite3", filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	_, err = db.Exec(`
+		CREATE TABLE groups (group_id TEXT PRIMARY KEY, group_name TEXT, serves_saturday BOOLEAN, serves_sunday BOOLEAN, serves_holiday BOOLEAN, created_at TIMESTAMP);
+		CREATE TABLE service_days (service_day_id TEXT PRIMARY KEY, service_date DATE, day_name TEXT, quarter TEXT, is_special BOOLEAN, special_name TEXT);
+		CREATE TABLE service_slots (slot_id TEXT PRIMARY KEY, service_day_id TEXT, skip_slot INTEGER, problems TEXT, slot_type TEXT, slot_name TEXT, assigned_group_id TEXT);
+		INSERT INTO groups VALUES ('g1', 'Gruppe A', 1, 1, 1, '2026-01-01');
+		INSERT INTO service_days VALUES ('d1', '2026-04-04', 'Saturday', 'Q2', 0, NULL);
+		INSERT INTO service_slots VALUES ('s1', 'd1', 1, NULL, 'morning', 'Saturday morning 2026-04-04', NULL);
+	`)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	app := &App{db: db}
+	problems, err := app.ScheduleQuarterFair("Q2", 2026, 27, 2)
+	if err != nil {
+		t.Fatalf("ScheduleQuarterFair() error = %v", err)
+	}
+
+	var skip int
+	if err := db.QueryRow(`SELECT skip_slot FROM service_slots WHERE slot_id = 's1'`).Scan(&skip); err != nil {
+		t.Fatal(err)
+	}
+	if skip != 0 {
+		t.Fatalf("locked slot without a group should be unlocked, skip_slot = %d, problems = %v", skip, problems)
+	}
+	if len(problems) == 0 {
+		t.Fatal("expected a problem noting the locked slot without a group")
 	}
 }
 

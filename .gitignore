@@ -35,7 +35,9 @@ result-*
 # .idea/
 # .vscode/
 
-staple_scheduler.db
-staple-scheduler.db
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
 staple_scheduler
 staple-scheduler
