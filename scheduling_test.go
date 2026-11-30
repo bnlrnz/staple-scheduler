@@ -174,6 +174,8 @@ func TestFallbackSaxonyHolidays(t *testing.T) {
 			got, "Tag der deutschen Einheit")
 	}
 	for _, tc := range []struct{ date, name string }{
+		{"2026-04-04", "langes Wochenende"},
+		{"2026-12-24", "Heiligabend"},
 		{"2027-03-26", "Karfreitag"},
 		{"2027-03-27", "langes Wochenende"},
 		{"2028-11-22", "Buß- und Bettag"},
