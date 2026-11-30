@@ -285,13 +285,17 @@ func (a *App) ManuallyAssignSlot(c *gin.Context) {
 	}
 
 	// Update the assignment
-	_, err := a.db.Exec(
+	res, err := a.db.Exec(
 		"UPDATE service_slots SET assigned_group_id = ? WHERE slot_id = ?",
 		req.GroupID, slotID,
 	)
 
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to assign slot"})
+		return
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Unknown slot"})
 		return
 	}
 
@@ -394,7 +398,7 @@ func (a *App) ScheduleQuarterFair(quarter string, year int, fairness int, minimu
 	// Get all slots for the previous quarter
 	prev_quarter, prev_year := getQuarterBefore(quarter, year)
 	prev_slots_rows, err := a.db.Query(
-		`SELECT ss.slot_id, ss.assigned_group_id, sd.service_date
+		`SELECT ss.slot_id, COALESCE(ss.assigned_group_id, ''), sd.service_date
 		FROM service_slots ss 
 		JOIN service_days sd ON ss.service_day_id = sd.service_day_id 
 		WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ? 
