@@ -66,6 +66,10 @@ Open <http://127.0.0.1:8080/login>. Run from the repo root so `./templates` and
   load, overall load, recency, and holiday load, then writes all assignments in
   one transaction. Manually chosen slots are locked (`skip_slot=1`) and left alone.
 - Unmarked availability counts as available.
+- A failed run rolls back and leaves the old plan intact. A successful run
+  replaces that quarter's non-locked assignments. There is no per-run undo: to
+  recover a bad plan, re-run with different parameters. The database is backed up
+  automatically only before a new Nix package starts.
 
 ## Deployment
 

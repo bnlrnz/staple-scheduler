@@ -86,3 +86,41 @@ func TestLoginLimit(t *testing.T) {
 		t.Fatal("successful login should reset the counter")
 	}
 }
+
+func TestManuallyAssignSlot(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db, err := sql.Open("sqlite3", filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	_, err = db.Exec(`
+		CREATE TABLE groups (group_id TEXT PRIMARY KEY, group_name TEXT);
+		CREATE TABLE service_slots (slot_id TEXT PRIMARY KEY, assigned_group_id TEXT);
+		INSERT INTO groups VALUES ('g1', 'Gruppe A');
+		INSERT INTO service_slots VALUES ('s1', NULL);
+	`)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	app := &App{db: db}
+	attempt := func(slotID string) int {
+		req := httptest.NewRequest(http.MethodPut, "/admin/schedule/assign/"+slotID, strings.NewReader(`{"group_id":"g1"}`))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = req
+		c.Params = gin.Params{{Key: "slot_id", Value: slotID}}
+		app.ManuallyAssignSlot(c)
+		return w.Code
+	}
+
+	if got := attempt("s1"); got != http.StatusOK {
+		t.Fatalf("existing slot returned %d, want 200", got)
+	}
+	if got := attempt("missing"); got != http.StatusNotFound {
+		t.Fatalf("missing slot returned %d, want 404", got)
+	}
+}
