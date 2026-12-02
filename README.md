@@ -9,7 +9,9 @@ personal links.
 
 - Go 1.22, Gin, SQLite (`mattn/go-sqlite3`), bcrypt, JWT (HS256).
 - `main.go` — HTTP handlers, schema, auth, startup.
-- `scheduler_fair.go` — fair assignment, stats, manual overrides.
+- `scheduler_core.go` — week-based scheduler and gap-aware scoring.
+- `scheduler_fair.go` — schedule HTTP handlers, stats, manual overrides.
+- `schedule_gaps.go` — per-group gap timeline endpoint.
 - `scheduling.go` — service-day generation and quarter helpers.
 - `holidays.go` — Saxony holiday API and fallback map.
 - `auth/` — JWT and admin middleware.
@@ -54,7 +56,7 @@ Open <http://127.0.0.1:8080/login>. Run from the repo root so `./templates` and
   `/groups/:group_id/members`, `/holidays`, `/member/:member_id/:nonce`
   (plus `/availability` GET/POST), `/health`.
 - Admin (HTTP-only `authToken` cookie): `/admin/...` for groups, members,
-  dashboard, schedule run/details/stats/print, manual assign and skip.
+  dashboard, schedule run/details/stats/gaps/print, manual assign and skip.
 
 ## Scheduling
 
@@ -62,10 +64,19 @@ Open <http://127.0.0.1:8080/login>. Run from the repo root so `./templates` and
   year and the next two.
 - Availability closes at Q1 Dec 1 (previous year), Q2 Mar 1, Q3 Jun 1, Q4 Sep 1.
   The member page shows the last editable day.
-- A run clears non-locked assignments for the quarter, scores groups by quarter
-  load, overall load, recency, and holiday load, then writes all assignments in
-  one transaction. Manually chosen slots are locked (`skip_slot=1`) and left alone.
-- Unmarked availability counts as available.
+- The schedule tab preselects the upcoming quarter (Q4 2026 opens Q1 2027).
+- A run clears non-locked assignments for the quarter and works week by week.
+  It keeps locked slots as anchors, never puts the same group twice in one ISO
+  week, prefers fully available groups, allows one of two or more leaders to be
+  missing, and penalizes services on consecutive weekends. The remaining choice
+  is a fairness/distance trade-off: low slider values equalize service counts,
+  high values equalize gaps.
+- The gap panel shows each group's previous service, all services in the quarter,
+  the next known service, and the gap between them. Red marks less than 7 days,
+  orange 7–13 days, yellow 14–20 days, and green 21 days or more.
+- Unmarked availability counts as available. A group needs at least one
+  available leader; a group below the minimum-member slider is only used as a
+  last resort and is flagged.
 - A failed run rolls back and leaves the old plan intact. A successful run
   replaces that quarter's non-locked assignments. There is no per-run undo: to
   recover a bad plan, re-run with different parameters. The database is backed up

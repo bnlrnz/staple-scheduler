@@ -616,6 +616,166 @@
             visibility: visible;
         }
 
+        .gap-panel {
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+
+        .gap-legend {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            font-size: 12px;
+            color: #666;
+        }
+
+        .gap-legend span::before {
+            content: '';
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 3px;
+            margin-right: 4px;
+            vertical-align: middle;
+            background: #d4edda;
+        }
+
+        .gap-legend .critical::before {
+            background: #f8d7da;
+        }
+
+        .gap-legend .warn::before {
+            background: #ffe0b2;
+        }
+
+        .gap-legend .short::before {
+            background: #fff3cd;
+        }
+
+        .gap-row {
+            display: grid;
+            grid-template-columns: 170px minmax(0, 1fr) 140px;
+            gap: 12px;
+            align-items: center;
+            padding: 9px 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        .gap-row:last-child {
+            border-bottom: none;
+        }
+
+        .gap-group strong {
+            display: block;
+            font-size: 13px;
+            color: #333;
+        }
+
+        .gap-group .gap-count {
+            font-size: 11px;
+            color: #777;
+        }
+
+        .gap-warning {
+            display: inline-block;
+            margin-top: 3px;
+            padding: 1px 6px;
+            border-radius: 4px;
+            background: #fff3cd;
+            color: #856404;
+            font-size: 11px;
+        }
+
+        .gap-track {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .gap-pill {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 3px 7px;
+            border-radius: 6px;
+            font-size: 12px;
+            line-height: 1.25;
+            border: 1px solid transparent;
+            white-space: nowrap;
+        }
+
+        .gap-pill.previous,
+        .gap-pill.next {
+            background: #eeeeee;
+            color: #777;
+            border: 1px dashed #bbb;
+        }
+
+        .gap-pill.critical {
+            background: #f8d7da;
+            border-color: #e3a5ab;
+        }
+
+        .gap-pill.warn {
+            background: #ffe0b2;
+            border-color: #e0b070;
+        }
+
+        .gap-pill.short {
+            background: #fff3cd;
+            border-color: #e0cf8a;
+        }
+
+        .gap-pill.ok {
+            background: #d4edda;
+            border-color: #9bc7a5;
+        }
+
+        .gap-pill.neutral {
+            background: #e9ecef;
+            border-color: #ced4da;
+        }
+
+        .gap-connector {
+            font-size: 11px;
+            color: #666;
+            white-space: nowrap;
+            padding: 0 2px;
+        }
+
+        .gap-connector.critical {
+            color: #c00;
+            font-weight: 700;
+        }
+
+        .gap-connector.warn {
+            color: #a65f00;
+            font-weight: 600;
+        }
+
+        .gap-connector.short {
+            color: #856404;
+        }
+
+        .gap-summary {
+            font-size: 12px;
+            color: #666;
+            text-align: right;
+        }
+
+        @media (max-width: 800px) {
+            .gap-row {
+                grid-template-columns: 1fr;
+            }
+
+            .gap-summary {
+                text-align: left;
+            }
+        }
+
         #copyNotification {
             position: fixed;
             bottom: 20px;
@@ -750,7 +910,7 @@
                             Jahr:
                         </label>
                         <input type="number" id="scheduleYear" min="2025" max="2030" onchange="loadScheduleDetails()"
-                            value="2026"
+                            value="2027"
                             style="padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; width: 100px;">
                     </div>
 
@@ -763,13 +923,13 @@
                             <input type="range" id="fairness" name="fairness" min="5" max="50" value="27"
                                 oninput="this.nextElementSibling.value = this.value" />
                             <output>27</output>
-                            <span>Fairness ⇔ Abstand</span>
+                            <span title="Links: möglichst gleiche Anzahl Dienste. Rechts: möglichst gleichmäßige Abstände.">Fairness ↔ Abstand</span>
                         </div>
                         <div>
                             <input type="range" id="minimumMembers" name="minimumMembers" min="2" max="4" value="2"
                                 oninput="this.nextElementSibling.value = this.value" />
                             <output>2</output>
-                            <span>mind. Anwesenheit pro Gruppe</span>
+                            <span title="Untere Grenze für eine normale Zuweisung. Darunter nur als letzter Ausweg.">mind. Anwesenheit pro Gruppe</span>
                         </div>
                     </div>
                     <button onclick="openPrintableSchedule()"
@@ -786,6 +946,21 @@
                 <div id="statsContent"
                     style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 8px;">
                 </div>
+            </div>
+
+            <!-- Gaps per group -->
+            <div id="gapsPanel" class="gap-panel" style="display: none;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px;">
+                    <h3 style="margin: 0;">📏 Abstände pro Gruppe</h3>
+                    <div class="gap-legend">
+                        <span class="critical">&lt; 7 T.</span>
+                        <span class="warn">7–13 T.</span>
+                        <span class="short">14–20 T.</span>
+                        <span>&ge; 21 T.</span>
+                    </div>
+                </div>
+                <div id="gapsTarget" style="font-size: 12px; color: #666; margin-bottom: 8px;"></div>
+                <div id="gapsContent"></div>
             </div>
 
             <!-- Problems Alert -->
@@ -916,8 +1091,9 @@
 
                 function loadScheduleDetails() {
                     const quarter = document.getElementById('scheduleQuarter').value;
-                    const now = new Date();
                     const year = document.getElementById('scheduleYear').value
+
+                    loadScheduleGaps(quarter, year);
 
                     fetch(`/admin/schedule/${quarter}/${year}/details`)
                         .then(r => r.json())
@@ -937,6 +1113,134 @@
                             displayScheduleStats(stats);
                         })
                         .catch(err => alert(`Request failed: ${err.message}`));
+                }
+
+                async function loadScheduleGaps(quarter, year) {
+                    const panel = document.getElementById('gapsPanel');
+                    const content = document.getElementById('gapsContent');
+                    const target = document.getElementById('gapsTarget');
+
+                    try {
+                        const response = await fetch(`/admin/schedule/${quarter}/${year}/gaps`);
+                        if (!response.ok) {
+                            throw new Error(`HTTP ${response.status}`);
+                        }
+                        const data = await response.json();
+                        renderGapPanel(data);
+                    } catch (error) {
+                        panel.style.display = 'block';
+                        target.textContent = '';
+                        content.innerHTML = `<div class="alert error">Abstände konnten nicht geladen werden: ${escapeHtml(error.message)}</div>`;
+                    }
+                }
+
+                function gapKind(days) {
+                    if (days === null || days === undefined) {
+                        return 'neutral';
+                    }
+                    if (days < 7) {
+                        return 'critical';
+                    }
+                    if (days < 14) {
+                        return 'warn';
+                    }
+                    if (days < 21) {
+                        return 'short';
+                    }
+                    return 'ok';
+                }
+
+                function gapLabel(days) {
+                    if (days === null || days === undefined) {
+                        return '–';
+                    }
+                    return `${days} T.`;
+                }
+
+                function gapDateLabel(dateString, includeYear) {
+                    const date = new Date(`${dateString}T00:00:00`);
+                    const options = includeYear
+                        ? { day: '2-digit', month: '2-digit', year: '2-digit' }
+                        : { day: '2-digit', month: '2-digit' };
+                    return date.toLocaleDateString('de-DE', options);
+                }
+
+                function gapServicePill(service) {
+                    if (!service) {
+                        return '';
+                    }
+                    const emoji = service.slot_type === 'morning' ? '🌅' : '🌙';
+                    const isBoundary = service.role === 'previous' || service.role === 'next';
+                    const roleClass = isBoundary ? ` ${service.role}` : '';
+                    const kind = isBoundary ? service.role : gapKind(service.gap_days);
+                    return `<span class="gap-pill${roleClass} ${kind}" title="${escapeHtml(service.date)} ${escapeHtml(service.slot_type)}">${emoji} ${escapeHtml(gapDateLabel(service.date, isBoundary))}</span>`;
+                }
+
+                function gapConnector(days) {
+                    if (days === null || days === undefined) {
+                        return '';
+                    }
+                    return `<span class="gap-connector ${gapKind(days)}">— ${escapeHtml(gapLabel(days))} —</span>`;
+                }
+
+                function renderGapPanel(data) {
+                    const panel = document.getElementById('gapsPanel');
+                    const content = document.getElementById('gapsContent');
+                    const target = document.getElementById('gapsTarget');
+
+                    panel.style.display = 'block';
+                    target.textContent = data.target_gap_days
+                        ? `Zielabstand bei gleichmäßiger Verteilung: ca. ${Math.round(data.target_gap_days)} Tage`
+                        : '';
+
+                    if (!data.groups || data.groups.length === 0) {
+                        content.innerHTML = '<p style="color:#666;">Keine Gruppen vorhanden.</p>';
+                        return;
+                    }
+
+                    content.innerHTML = data.groups.map(group => {
+                        const track = [];
+
+                        if (group.previous) {
+                            track.push(gapServicePill(group.previous));
+                        }
+
+                        group.services.forEach(service => {
+                            track.push(gapConnector(service.gap_days));
+                            track.push(gapServicePill(service));
+                        });
+
+                        if (group.next) {
+                            track.push(gapConnector(group.next.gap_days));
+                            track.push(gapServicePill(group.next));
+                        }
+
+                        if (group.services.length === 0 && !group.previous && !group.next) {
+                            track.push('<span style="font-size:12px;color:#999;">keine Dienste</span>');
+                        } else if (group.services.length === 0) {
+                            track.push('<span style="font-size:12px;color:#999;">kein Dienst im Quartal</span>');
+                        }
+
+                        const warningHtml = (group.warnings || [])
+                            .map(warning => `<span class="gap-warning">${escapeHtml(warning)}</span>`)
+                            .join(' ');
+
+                        const gapText = group.min_gap_days !== null && group.min_gap_days !== undefined
+                            ? `min ${group.min_gap_days} T. · max ${group.max_gap_days} T.`
+                            : '';
+
+                        return `
+                            <div class="gap-row">
+                                <div class="gap-group">
+                                    <strong>${escapeHtml(group.group_name)}</strong>
+                                    <span class="gap-count">${group.service_count} Dienst${group.service_count === 1 ? '' : 'e'}</span>
+                                    ${warningHtml}
+                                </div>
+                                <div class="gap-track">${track.join('')}</div>
+                                <div class="gap-summary">${escapeHtml(gapText)}</div>
+                            </div>
+                        `;
+                    }).join('');
                 }
 
                 async function renderScheduleTable(slots, quarter, year) {
@@ -1754,8 +2058,16 @@
             window.onload = () => {
                 refreshStats();
                 loadGroupsMinimal();
-                const year = new Date().getUTCFullYear();
-                document.getElementById('scheduleYear').value = year;
+
+                // The schedule tab always starts on the upcoming quarter, e.g.
+                // Q4 2026 opens Q1 2027.
+                const upcoming = getUpcomingQuarter();
+                const quarterSelect = document.getElementById('scheduleQuarter');
+                const yearInput = document.getElementById('scheduleYear');
+                quarterSelect.value = upcoming.quarter;
+                yearInput.value = upcoming.year;
+                yearInput.min = Math.min(2025, upcoming.year);
+                yearInput.max = Math.max(2030, upcoming.year + 5);
             };
         </script>
 </body>
