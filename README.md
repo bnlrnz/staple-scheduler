@@ -73,7 +73,8 @@ Open <http://127.0.0.1:8080/login>. Run from the repo root so `./templates` and
   high values equalize gaps.
 - The gap panel shows each group's previous service, all services in the quarter,
   the next known service, and the gap between them. Red marks less than 7 days,
-  orange 7–13 days, yellow 14–20 days, and green 21 days or more.
+  orange 7–13 days, and green 14 days or more. Every gap of at least 14 days is
+  treated as good.
 - Unmarked availability counts as available. A group needs at least one
   available leader. The minimum-member slider is a preference: groups below it
   are still used when necessary to keep service counts equal, and are flagged.

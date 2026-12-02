@@ -650,10 +650,6 @@
             background: #ffe0b2;
         }
 
-        .gap-legend .short::before {
-            background: #fff3cd;
-        }
-
         .gap-row {
             display: grid;
             grid-template-columns: 170px minmax(0, 1fr) 140px;
@@ -724,11 +720,6 @@
             border-color: #e0b070;
         }
 
-        .gap-pill.short {
-            background: #fff3cd;
-            border-color: #e0cf8a;
-        }
-
         .gap-pill.ok {
             background: #d4edda;
             border-color: #9bc7a5;
@@ -754,10 +745,6 @@
         .gap-connector.warn {
             color: #a65f00;
             font-weight: 600;
-        }
-
-        .gap-connector.short {
-            color: #856404;
         }
 
         .gap-summary {
@@ -955,8 +942,7 @@
                     <div class="gap-legend">
                         <span class="critical">&lt; 7 T.</span>
                         <span class="warn">7–13 T.</span>
-                        <span class="short">14–20 T.</span>
-                        <span>&ge; 21 T.</span>
+                        <span>&ge; 14 T.</span>
                     </div>
                 </div>
                 <div id="gapsTarget" style="font-size: 12px; color: #666; margin-bottom: 8px;"></div>
@@ -1144,9 +1130,6 @@
                     if (days < 14) {
                         return 'warn';
                     }
-                    if (days < 21) {
-                        return 'short';
-                    }
                     return 'ok';
                 }
 
@@ -1189,9 +1172,7 @@
                     const target = document.getElementById('gapsTarget');
 
                     panel.style.display = 'block';
-                    target.textContent = data.target_gap_days
-                        ? `Zielabstand bei gleichmäßiger Verteilung: ca. ${Math.round(data.target_gap_days)} Tage`
-                        : '';
+                    target.textContent = 'Ab 14 Tagen gilt der Abstand als gut.';
 
                     if (!data.groups || data.groups.length === 0) {
                         content.innerHTML = '<p style="color:#666;">Keine Gruppen vorhanden.</p>';
