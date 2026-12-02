@@ -57,8 +57,10 @@ type slotAvailability struct {
 type scheduleCandidate struct {
 	Group          *GroupInfo
 	Availability   *slotAvailability
+	QuotaDeficit   int
 	Missing        int
 	LeadersMissing int
+	GapTier        int
 	Score          float64
 }
 
@@ -299,6 +301,30 @@ func (a *App) newScheduleContext(tx *sql.Tx, quarter string, year int, fairness 
 			group.MorningCount++
 		case "evening":
 			group.EveningCount++
+		}
+	}
+
+	// Every group gets the same target, with the remainder going to the groups
+	// that currently have the fewest services. This keeps the counts within one
+	// of each other even when some groups are only partially available.
+	if len(groups) > 0 {
+		baseTarget := len(slots) / len(groups)
+		remainder := len(slots) % len(groups)
+		for _, group := range groups {
+			group.TargetCount = baseTarget
+		}
+		targetOrder := append([]*GroupInfo(nil), groups...)
+		sort.SliceStable(targetOrder, func(i, j int) bool {
+			if targetOrder[i].QuarterServiceCount != targetOrder[j].QuarterServiceCount {
+				return targetOrder[i].QuarterServiceCount < targetOrder[j].QuarterServiceCount
+			}
+			if targetOrder[i].RecentCount != targetOrder[j].RecentCount {
+				return targetOrder[i].RecentCount < targetOrder[j].RecentCount
+			}
+			return targetOrder[i].Name < targetOrder[j].Name
+		})
+		for index := 0; index < remainder && index < len(targetOrder); index++ {
+			targetOrder[index].TargetCount++
 		}
 	}
 
@@ -632,35 +658,41 @@ func (c *scheduleContext) countAvailableCandidates(slot *scheduleSlot, used map[
 		if used[group.ID] {
 			continue
 		}
-		if c.canServeSlot(slot, group, c.availability[slot.ID][group.ID]) {
-			count++
+		if !c.canServeSlot(slot, group, c.availability[slot.ID][group.ID]) {
+			continue
 		}
+		if c.tooClose(slot, group.ID) {
+			continue
+		}
+		count++
 	}
 	return count
 }
 
 func (c *scheduleContext) chooseCandidate(slot *scheduleSlot, used map[string]bool) (*scheduleCandidate, bool, bool) {
-	normal, lastResort := c.candidatesForSlot(slot, used, true)
-	relaxed := false
+	candidates := c.candidatesForSlot(slot, used, true, true)
+	relaxedClose := false
+	relaxedWeek := false
 
-	if len(normal) == 0 && len(lastResort) == 0 && len(used) > 0 {
-		// The only remaining options are groups that already have a service in
-		// this week. That is a last resort, but still better than no service.
-		normal, lastResort = c.candidatesForSlot(slot, used, false)
-		relaxed = true
+	if len(candidates) == 0 {
+		// The only remaining options are groups that served this long weekend
+		// in another ISO week, or groups already used in this week. Try the
+		// less severe relaxation first.
+		candidates = c.candidatesForSlot(slot, used, true, false)
+		relaxedClose = true
 	}
-
-	if len(normal) > 0 {
-		return bestCandidate(normal), relaxed, false
+	if len(candidates) == 0 && len(used) > 0 {
+		candidates = c.candidatesForSlot(slot, used, false, false)
+		relaxedWeek = true
 	}
-	if len(lastResort) > 0 {
-		return bestCandidate(lastResort), relaxed, true
+	if len(candidates) == 0 {
+		return nil, relaxedWeek, relaxedClose
 	}
-	return nil, relaxed, false
+	return bestCandidate(candidates), relaxedWeek, relaxedClose
 }
 
-func (c *scheduleContext) candidatesForSlot(slot *scheduleSlot, used map[string]bool, honourUsed bool) ([]*scheduleCandidate, []*scheduleCandidate) {
-	var normal, lastResort []*scheduleCandidate
+func (c *scheduleContext) candidatesForSlot(slot *scheduleSlot, used map[string]bool, honourUsed bool, honourClose bool) []*scheduleCandidate {
+	var candidates []*scheduleCandidate
 
 	for _, group := range c.groups {
 		if honourUsed && used[group.ID] {
@@ -670,15 +702,30 @@ func (c *scheduleContext) candidatesForSlot(slot *scheduleSlot, used map[string]
 		if !c.canServeSlot(slot, group, info) {
 			continue
 		}
+		if honourClose && c.tooClose(slot, group.ID) {
+			continue
+		}
 
-		candidate := c.scoreCandidate(slot, group, info)
-		if info.Available >= c.minimumMembers {
-			normal = append(normal, candidate)
-		} else {
-			lastResort = append(lastResort, candidate)
+		candidates = append(candidates, c.scoreCandidate(slot, group, info))
+	}
+	return candidates
+}
+
+// tooClose catches the short gap that spans an ISO-week boundary, e.g. Good
+// Friday and Easter Monday. Such a pair is the same long weekend even though
+// ISO week numbers differ.
+func (c *scheduleContext) tooClose(slot *scheduleSlot, groupID string) bool {
+	if previous, ok := previousDate(c.knownDates[groupID], slot.Date); ok {
+		if slot.Date.Sub(previous).Hours()/24 < 4 {
+			return true
 		}
 	}
-	return normal, lastResort
+	if next, ok := nextDate(c.knownDates[groupID], slot.Date); ok {
+		if next.Sub(slot.Date).Hours()/24 < 4 {
+			return true
+		}
+	}
+	return false
 }
 
 func (c *scheduleContext) scoreCandidate(slot *scheduleSlot, group *GroupInfo, info *slotAvailability) *scheduleCandidate {
@@ -704,8 +751,19 @@ func (c *scheduleContext) scoreCandidate(slot *scheduleSlot, group *GroupInfo, i
 		}
 	}
 	addGapPenalty(gapPrevious)
+	minGap := gapPrevious
 	if gapNext >= 0 {
 		addGapPenalty(gapNext)
+		if gapNext < minGap {
+			minGap = gapNext
+		}
+	}
+
+	gapTier := 0
+	if minGap < 4 {
+		gapTier = 2
+	} else if minGap < 14 {
+		gapTier = 1
 	}
 
 	loadScore := float64(group.QuarterServiceCount)*10 + float64(group.RecentCount)*1.5
@@ -732,16 +790,30 @@ func (c *scheduleContext) scoreCandidate(slot *scheduleSlot, group *GroupInfo, i
 	return &scheduleCandidate{
 		Group:          group,
 		Availability:   info,
+		QuotaDeficit:   group.TargetCount - group.QuarterServiceCount,
 		Missing:        info.Total - info.Available,
 		LeadersMissing: leadersMissing,
+		GapTier:        gapTier,
 		Score:          score,
 	}
 }
 
 func bestCandidate(candidates []*scheduleCandidate) *scheduleCandidate {
 	sort.SliceStable(candidates, func(i, j int) bool {
-		// Complete groups come first. Among incomplete groups, the one with
-		// more people available wins before fairness or gap scoring.
+		// Groups below their target are served first, otherwise the counts
+		// drift apart. Among those, spacing is more important than which group
+		// has the larger deficit, because both still need more services.
+		leftUnderTarget := candidates[i].QuotaDeficit > 0
+		rightUnderTarget := candidates[j].QuotaDeficit > 0
+		if leftUnderTarget != rightUnderTarget {
+			return leftUnderTarget
+		}
+		if candidates[i].GapTier != candidates[j].GapTier {
+			return candidates[i].GapTier < candidates[j].GapTier
+		}
+		if candidates[i].QuotaDeficit != candidates[j].QuotaDeficit {
+			return candidates[i].QuotaDeficit > candidates[j].QuotaDeficit
+		}
 		if candidates[i].Missing != candidates[j].Missing {
 			return candidates[i].Missing < candidates[j].Missing
 		}
@@ -861,9 +933,10 @@ func (c *scheduleContext) evaluate(assignment map[string]string) float64 {
 		hardPenalty             = 1e15
 		unassignedPenalty       = 1e14
 		sameWeekendPenalty      = 1e12
-		belowMinimumPenalty     = 1e10
+		quotaPenalty            = 1e9
 		missingMemberPenalty    = 1e8
 		leaderMissingPenalty    = 1e7
+		belowMinimumPenalty     = 5e6
 		gapUnderSevenPenalty    = 1e6
 		gapUnderFourteenPenalty = 1e5
 	)
@@ -912,6 +985,13 @@ func (c *scheduleContext) evaluate(assignment map[string]string) float64 {
 		cost += float64(info.Total-info.Available) * missingMemberPenalty
 		cost += float64(info.LeadersTotal-info.LeadersAvailable) * leaderMissingPenalty
 	}
+
+	quotaDeviation := 0.0
+	for _, group := range c.groups {
+		diff := float64(counts[group.ID] - group.TargetCount)
+		quotaDeviation += diff * diff
+	}
+	cost += quotaDeviation * quotaPenalty
 
 	for _, byWeek := range weekCounts {
 		for _, count := range byWeek {
@@ -998,7 +1078,7 @@ func (c *scheduleContext) finalizeProblems() {
 			group := c.groupByID[chosen]
 			if group != nil {
 				c.problems[slot.ID] = append(c.problems[slot.ID],
-					fmt.Sprintf("%s %s: %s chosen as last resort - below minimum attendance", slot.ServiceDate, slot.SlotType, group.Name))
+					fmt.Sprintf("%s %s: %s below preferred minimum attendance, used to keep counts balanced", slot.ServiceDate, slot.SlotType, group.Name))
 			}
 		}
 		if c.sameWeekendConflict(slot, chosen) {
@@ -1087,7 +1167,7 @@ func (c *scheduleContext) availabilityProblems(slot *scheduleSlot) []string {
 		}
 
 		if info.Available < c.minimumMembers {
-			problems = append(problems, fmt.Sprintf("%s %s: %s (%d/%d) below minimum %d", slot.ServiceDate, slot.SlotType, group.Name, info.Available, info.Total, c.minimumMembers))
+			problems = append(problems, fmt.Sprintf("%s %s: %s (%d/%d) below preferred minimum %d", slot.ServiceDate, slot.SlotType, group.Name, info.Available, info.Total, c.minimumMembers))
 		}
 
 		if info.LeadersAvailable == 0 {
