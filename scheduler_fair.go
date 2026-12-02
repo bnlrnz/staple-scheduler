@@ -359,6 +359,7 @@ type GroupInfo struct {
 	TotalMembers int
 	LeaderCount  int
 	RecentCount  int
+	TargetCount  int
 }
 
 func GetGroupIdByName(groups []*GroupInfo, groupName string) string {
