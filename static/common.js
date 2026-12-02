@@ -12,6 +12,20 @@ function getDeadlineYear(quarter, quarterYear) {
     return quarter === 'Q1' ? quarterYear - 1 : quarterYear;
 }
 
+// The admin schedule view opens on the quarter that comes after the current
+// calendar quarter. On 2026-12-02 this returns Q1 2027.
+function getUpcomingQuarter(now) {
+    now = now || new Date();
+    const current = Math.floor(now.getMonth() / 3) + 1;
+    let next = current + 1;
+    let year = now.getFullYear();
+    if (next > 4) {
+        next = 1;
+        year++;
+    }
+    return { quarter: `Q${next}`, year };
+}
+
 function getNextDeadline(now) {
     now = now || new Date();
     const year = now.getFullYear();

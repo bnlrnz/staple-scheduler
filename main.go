@@ -766,6 +766,7 @@ func main() {
 		admin.POST("/schedule/run", app.RunScheduleQuarter)                      // Trigger scheduler
 		admin.GET("/schedule/:quarter/:year/details", app.GetScheduleDetails)    // View schedule
 		admin.GET("/schedule/:quarter/:year/stats", app.GetScheduleStatsHandler) // Get stats
+		admin.GET("/schedule/:quarter/:year/gaps", app.GetScheduleGaps)          // Service gaps per group
 		admin.GET("/schedule/:quarter/:year/print", app.GetPrintableSchedule)    // Printable table
 		admin.PUT("/schedule/assign/:slot_id", app.ManuallyAssignSlot)           // Manual reassignment
 		admin.POST("/schedule/assign/skip/:slot_id", app.ManuallySkipSlot)       // Manual skip
