@@ -32,12 +32,11 @@ type groupGapSummary struct {
 }
 
 type scheduleGapsResponse struct {
-	Quarter       string            `json:"quarter"`
-	Year          int               `json:"year"`
-	QuarterStart  string            `json:"quarter_start"`
-	QuarterEnd    string            `json:"quarter_end"`
-	TargetGapDays float64           `json:"target_gap_days"`
-	Groups        []groupGapSummary `json:"groups"`
+	Quarter      string            `json:"quarter"`
+	Year         int               `json:"year"`
+	QuarterStart string            `json:"quarter_start"`
+	QuarterEnd   string            `json:"quarter_end"`
+	Groups       []groupGapSummary `json:"groups"`
 }
 
 // GetScheduleGaps returns the service timeline per group around a quarter.
@@ -116,32 +115,12 @@ func (a *App) GetScheduleGaps(c *gin.Context) {
 		return
 	}
 
-	var totalSlots int
-	a.db.QueryRow(
-		`SELECT COUNT(*)
-		 FROM service_slots ss
-		 JOIN service_days sd ON ss.service_day_id = sd.service_day_id
-		 WHERE sd.quarter = ? AND strftime('%Y', sd.service_date) = ?`,
-		quarter, strconv.Itoa(year),
-	).Scan(&totalSlots)
-
-	targetGap := 21.0
-	if len(groupOrder) > 0 && totalSlots > 0 {
-		quarterDays := end.Sub(start).Hours()/24 + 1
-		expected := float64(totalSlots) / float64(len(groupOrder))
-		if expected < 1 {
-			expected = 1
-		}
-		targetGap = quarterDays / expected
-	}
-
 	response := scheduleGapsResponse{
-		Quarter:       quarter,
-		Year:          year,
-		QuarterStart:  start.Format("2006-01-02"),
-		QuarterEnd:    end.Format("2006-01-02"),
-		TargetGapDays: targetGap,
-		Groups:        make([]groupGapSummary, 0, len(groupOrder)),
+		Quarter:      quarter,
+		Year:         year,
+		QuarterStart: start.Format("2006-01-02"),
+		QuarterEnd:   end.Format("2006-01-02"),
+		Groups:       make([]groupGapSummary, 0, len(groupOrder)),
 	}
 
 	for _, groupID := range groupOrder {

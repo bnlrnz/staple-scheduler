@@ -11,6 +11,8 @@ import (
 	"time"
 )
 
+const minimumGoodGapDays = 14
+
 // The scheduler works in three stages:
 //
 //  1. load all data once (groups, members, availability, fixed slots),
@@ -67,7 +69,6 @@ type scheduleCandidate struct {
 type scheduleContext struct {
 	fairness       int
 	minimumMembers int
-	targetGap      float64
 
 	slots        []*scheduleSlot
 	groups       []*GroupInfo
@@ -268,17 +269,6 @@ func (a *App) newScheduleContext(tx *sql.Tx, quarter string, year int, fairness 
 		knownDates:     knownDates,
 		outsideDates:   outside,
 		problems:       make(map[string][]string),
-	}
-
-	if len(groups) > 0 && len(slots) > 0 {
-		quarterDays := end.Sub(start).Hours()/24 + 1
-		expectedServices := float64(len(slots)) / float64(len(groups))
-		if expectedServices < 1 {
-			expectedServices = 1
-		}
-		ctx.targetGap = quarterDays / expectedServices
-	} else {
-		ctx.targetGap = 21
 	}
 
 	ctx.availability = buildSlotAvailability(slots, groups, members, unavailable)
@@ -729,7 +719,7 @@ func (c *scheduleContext) tooClose(slot *scheduleSlot, groupID string) bool {
 }
 
 func (c *scheduleContext) scoreCandidate(slot *scheduleSlot, group *GroupInfo, info *slotAvailability) *scheduleCandidate {
-	gapPrevious := c.targetGap * 2
+	gapPrevious := float64(minimumGoodGapDays)
 	if previous, ok := previousDate(c.knownDates[group.ID], slot.Date); ok {
 		gapPrevious = slot.Date.Sub(previous).Hours() / 24
 	}
@@ -744,10 +734,8 @@ func (c *scheduleContext) scoreCandidate(slot *scheduleSlot, group *GroupInfo, i
 		switch {
 		case gap < 7:
 			gapPenalty += 1000
-		case gap < 14:
+		case gap < minimumGoodGapDays:
 			gapPenalty += 300
-		case gap < c.targetGap*0.6:
-			gapPenalty += 50
 		}
 	}
 	addGapPenalty(gapPrevious)
@@ -762,12 +750,12 @@ func (c *scheduleContext) scoreCandidate(slot *scheduleSlot, group *GroupInfo, i
 	gapTier := 0
 	if minGap < 4 {
 		gapTier = 2
-	} else if minGap < 14 {
+	} else if minGap < minimumGoodGapDays {
 		gapTier = 1
 	}
 
 	loadScore := float64(group.QuarterServiceCount)*10 + float64(group.RecentCount)*1.5
-	gapReward := math.Min(gapPrevious, c.targetGap*2) / c.targetGap * 100
+	gapReward := math.Min(gapPrevious, float64(minimumGoodGapDays)) / float64(minimumGoodGapDays) * 100
 
 	fairnessWeight := (50 - float64(c.fairness)) / 45
 	distanceWeight := (float64(c.fairness) - 5) / 45
@@ -1001,30 +989,17 @@ func (c *scheduleContext) evaluate(assignment map[string]string) float64 {
 		}
 	}
 
-	distanceWeight := (float64(c.fairness) - 5) / 45
 	for _, group := range c.groups {
 		dates := append([]time.Time{}, c.outsideDates[group.ID]...)
 		dates = append(dates, targetDates[group.ID]...)
 		sortDates(dates)
 
-		targetSet := make(map[int64]bool)
-		for _, date := range targetDates[group.ID] {
-			targetSet[date.Unix()] = true
-		}
-
 		for i := 1; i < len(dates); i++ {
 			gap := dates[i].Sub(dates[i-1]).Hours() / 24
 			if gap < 7 {
 				cost += gapUnderSevenPenalty
-			} else if gap < 14 {
+			} else if gap < minimumGoodGapDays {
 				cost += gapUnderFourteenPenalty
-			}
-
-			if c.targetGap > 0 && (targetSet[dates[i].Unix()] || targetSet[dates[i-1].Unix()]) {
-				short := c.targetGap - gap
-				if short > 0 {
-					cost += short * short * 10 * (0.3 + 0.7*distanceWeight)
-				}
 			}
 		}
 	}
