@@ -11,7 +11,12 @@ import (
 	"time"
 )
 
-const minimumGoodGapDays = 14
+const (
+	minimumGoodGapDays = 14
+	// Weight of the gap-evenness term. Kept below the short-gap penalties so the
+	// slider can spread services out without ever preferring a 7-day gap.
+	gapSpreadPenalty = 200.0
+)
 
 // The scheduler works in three stages:
 //
@@ -80,6 +85,16 @@ type scheduleContext struct {
 	// It is updated during the greedy pass so later slots can see earlier choices.
 	knownDates   map[string][]time.Time
 	outsideDates map[string][]time.Time
+
+	// Indexes and scratch buffers for evaluate, which is called thousands of
+	// times per run and must not rebuild maps or re-format week keys.
+	groupIndex        map[string]int
+	weekIndex         map[string]int
+	outsideWeekCounts []int
+	evalCounts        []int
+	evalWeekCounts    []int
+	evalDates         [][]time.Time
+	evalTargets       [][]time.Time
 
 	problems map[string][]string
 }
@@ -259,16 +274,61 @@ func (a *App) newScheduleContext(tx *sql.Tx, quarter string, year int, fairness 
 		group.ServiceCount = group.RecentCount
 	}
 
+	groupIndex := make(map[string]int, len(groups))
+	for index, group := range groups {
+		groupIndex[group.ID] = index
+	}
+
+	// The outside history never changes during a run, so its week occupancy is
+	// computed once. evaluate then only adds the in-quarter assignments.
+	weekIndex := make(map[string]int)
+	for _, slot := range slots {
+		if _, ok := weekIndex[slot.WeekKey]; !ok {
+			weekIndex[slot.WeekKey] = len(weekIndex)
+		}
+	}
+	for _, dates := range outside {
+		for _, date := range dates {
+			key := weekKeyForDate(date)
+			if _, ok := weekIndex[key]; !ok {
+				weekIndex[key] = len(weekIndex)
+			}
+		}
+	}
+	weekTotal := len(weekIndex)
+
+	outsideWeekCounts := make([]int, len(groups)*weekTotal)
+	for index, group := range groups {
+		base := index * weekTotal
+		for _, date := range outside[group.ID] {
+			outsideWeekCounts[base+weekIndex[weekKeyForDate(date)]]++
+		}
+	}
+
+	evalDates := make([][]time.Time, len(groups))
+	evalTargets := make([][]time.Time, len(groups))
+	for index, group := range groups {
+		evalDates[index] = make([]time.Time, 0, len(outside[group.ID])+len(slots)+8)
+		evalTargets[index] = make([]time.Time, 0, len(slots)+8)
+	}
+
 	ctx := &scheduleContext{
-		fairness:       fairness,
-		minimumMembers: minimumMembers,
-		slots:          slots,
-		groups:         groups,
-		groupByID:      groupByID,
-		assignment:     make(map[string]string),
-		knownDates:     knownDates,
-		outsideDates:   outside,
-		problems:       make(map[string][]string),
+		fairness:          fairness,
+		minimumMembers:    minimumMembers,
+		slots:             slots,
+		groups:            groups,
+		groupByID:         groupByID,
+		assignment:        make(map[string]string),
+		knownDates:        knownDates,
+		outsideDates:      outside,
+		groupIndex:        groupIndex,
+		weekIndex:         weekIndex,
+		outsideWeekCounts: outsideWeekCounts,
+		evalCounts:        make([]int, len(groups)),
+		evalWeekCounts:    make([]int, len(groups)*weekTotal),
+		evalDates:         evalDates,
+		evalTargets:       evalTargets,
+		problems:          make(map[string][]string),
 	}
 
 	ctx.availability = buildSlotAvailability(slots, groups, members, unavailable)
@@ -718,6 +778,14 @@ func (c *scheduleContext) tooClose(slot *scheduleSlot, groupID string) bool {
 	return false
 }
 
+// weights turns the single 5..50 slider into the two competing goals. They sum
+// to 1, so the default sits in the middle of both.
+func (c *scheduleContext) weights() (fairness, distance float64) {
+	fairness = (50 - float64(c.fairness)) / 45
+	distance = (float64(c.fairness) - 5) / 45
+	return fairness, distance
+}
+
 func (c *scheduleContext) scoreCandidate(slot *scheduleSlot, group *GroupInfo, info *slotAvailability) *scheduleCandidate {
 	gapPrevious := float64(minimumGoodGapDays)
 	if previous, ok := previousDate(c.knownDates[group.ID], slot.Date); ok {
@@ -757,8 +825,7 @@ func (c *scheduleContext) scoreCandidate(slot *scheduleSlot, group *GroupInfo, i
 	loadScore := float64(group.QuarterServiceCount)*10 + float64(group.RecentCount)*1.5
 	gapReward := math.Min(gapPrevious, float64(minimumGoodGapDays)) / float64(minimumGoodGapDays) * 100
 
-	fairnessWeight := (50 - float64(c.fairness)) / 45
-	distanceWeight := (float64(c.fairness) - 5) / 45
+	fairnessWeight, distanceWeight := c.weights()
 
 	score := (0.3+0.7*fairnessWeight)*loadScore -
 		(0.3+0.7*distanceWeight)*gapReward + gapPenalty
@@ -930,18 +997,22 @@ func (c *scheduleContext) evaluate(assignment map[string]string) float64 {
 	)
 
 	cost := 0.0
-	counts := make(map[string]int)
-	targetDates := make(map[string][]time.Time)
-	weekCounts := make(map[string]map[string]int)
+	weekTotal := len(c.weekIndex)
 
-	for groupID, dates := range c.outsideDates {
-		for _, date := range dates {
-			key := weekKeyForDate(date)
-			if weekCounts[groupID] == nil {
-				weekCounts[groupID] = make(map[string]int)
-			}
-			weekCounts[groupID][key]++
-		}
+	counts := c.evalCounts
+	for index := range counts {
+		counts[index] = 0
+	}
+	weekCounts := c.evalWeekCounts
+	copy(weekCounts, c.outsideWeekCounts)
+
+	// Reuse the scratch slices: start with the fixed outside history, then add
+	// the in-quarter dates while walking the slots.
+	dates := c.evalDates
+	targets := c.evalTargets
+	for index, group := range c.groups {
+		dates[index] = append(dates[index][:0], c.outsideDates[group.ID]...)
+		targets[index] = targets[index][:0]
 	}
 
 	for _, slot := range c.slots {
@@ -953,14 +1024,19 @@ func (c *scheduleContext) evaluate(assignment map[string]string) float64 {
 			continue
 		}
 
-		counts[groupID]++
-		targetDates[groupID] = append(targetDates[groupID], slot.Date)
-		if weekCounts[groupID] == nil {
-			weekCounts[groupID] = make(map[string]int)
+		index, ok := c.groupIndex[groupID]
+		if !ok {
+			continue
 		}
-		weekCounts[groupID][slot.WeekKey]++
 
-		group := c.groupByID[groupID]
+		counts[index]++
+		targets[index] = append(targets[index], slot.Date)
+		dates[index] = append(dates[index], slot.Date)
+		if week, ok := c.weekIndex[slot.WeekKey]; ok {
+			weekCounts[index*weekTotal+week]++
+		}
+
+		group := c.groups[index]
 		info := c.availability[slot.ID][groupID]
 		if !c.canServeSlot(slot, group, info) {
 			cost += hardPenalty
@@ -975,50 +1051,66 @@ func (c *scheduleContext) evaluate(assignment map[string]string) float64 {
 	}
 
 	quotaDeviation := 0.0
-	for _, group := range c.groups {
-		diff := float64(counts[group.ID] - group.TargetCount)
+	for index, group := range c.groups {
+		diff := float64(counts[index] - group.TargetCount)
 		quotaDeviation += diff * diff
 	}
 	cost += quotaDeviation * quotaPenalty
 
-	for _, byWeek := range weekCounts {
-		for _, count := range byWeek {
-			if count > 1 {
-				cost += float64(count-1) * sameWeekendPenalty
-			}
+	for _, count := range weekCounts {
+		if count > 1 {
+			cost += float64(count-1) * sameWeekendPenalty
 		}
 	}
 
-	for _, group := range c.groups {
-		dates := append([]time.Time{}, c.outsideDates[group.ID]...)
-		dates = append(dates, targetDates[group.ID]...)
-		sortDates(dates)
+	fairnessWeight, distanceWeight := c.weights()
 
-		for i := 1; i < len(dates); i++ {
-			gap := dates[i].Sub(dates[i-1]).Hours() / 24
+	for index := range c.groups {
+		groupDates := dates[index]
+		sortDates(groupDates)
+
+		for i := 1; i < len(groupDates); i++ {
+			gap := groupDates[i].Sub(groupDates[i-1]).Hours() / 24
 			if gap < 7 {
 				cost += gapUnderSevenPenalty
 			} else if gap < minimumGoodGapDays {
 				cost += gapUnderFourteenPenalty
 			}
 		}
+
+		// The distance side of the slider spreads the in-quarter services
+		// evenly. Boundary gaps are already covered by the penalties above.
+		if distanceWeight <= 0 {
+			continue
+		}
+		groupTargets := targets[index]
+		if len(groupTargets) < 2 {
+			continue
+		}
+		sortDates(groupTargets)
+		meanGap := groupTargets[len(groupTargets)-1].Sub(groupTargets[0]).Hours() / 24 / float64(len(groupTargets)-1)
+		spread := 0.0
+		for i := 1; i < len(groupTargets); i++ {
+			diff := groupTargets[i].Sub(groupTargets[i-1]).Hours()/24 - meanGap
+			spread += diff * diff
+		}
+		cost += spread * gapSpreadPenalty * distanceWeight
 	}
 
 	if len(c.groups) > 0 {
 		mean := 0.0
-		for _, group := range c.groups {
-			mean += float64(counts[group.ID])
+		for index := range c.groups {
+			mean += float64(counts[index])
 		}
 		mean /= float64(len(c.groups))
 
 		variance := 0.0
 		recentPenalty := 0.0
-		for _, group := range c.groups {
-			diff := float64(counts[group.ID]) - mean
+		for index, group := range c.groups {
+			diff := float64(counts[index]) - mean
 			variance += diff * diff
-			recentPenalty += float64(counts[group.ID]) * float64(group.RecentCount)
+			recentPenalty += float64(counts[index]) * float64(group.RecentCount)
 		}
-		fairnessWeight := (50 - float64(c.fairness)) / 45
 		cost += variance * 1000 * (0.3 + 0.7*fairnessWeight)
 		cost += recentPenalty * 2
 	}
