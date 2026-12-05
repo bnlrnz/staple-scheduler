@@ -158,6 +158,69 @@ func TestScheduleQuarterFairUnlocksSkippedSlotWithoutGroup(t *testing.T) {
 	}
 }
 
+func TestEvaluateHonoursDistanceWeight(t *testing.T) {
+	db, err := sql.Open("sqlite3", filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	_, err = db.Exec(`
+		CREATE TABLE groups (group_id TEXT PRIMARY KEY, group_name TEXT, serves_saturday BOOLEAN, serves_sunday BOOLEAN, serves_holiday BOOLEAN, created_at TIMESTAMP);
+		CREATE TABLE service_days (service_day_id TEXT PRIMARY KEY, service_date DATE, day_name TEXT, quarter TEXT, is_special BOOLEAN, special_name TEXT);
+		CREATE TABLE service_slots (slot_id TEXT PRIMARY KEY, service_day_id TEXT, skip_slot INTEGER, problems TEXT, slot_type TEXT, slot_name TEXT, assigned_group_id TEXT);
+		CREATE TABLE members (member_id TEXT PRIMARY KEY, member_name TEXT, group_id TEXT, is_leader BOOLEAN);
+		CREATE TABLE member_availability (member_id TEXT, slot_id TEXT, availability_status TEXT);
+		INSERT INTO groups VALUES ('g1', 'Gruppe A', 1, 1, 1, '2026-01-01');
+		INSERT INTO groups VALUES ('g2', 'Gruppe B', 1, 1, 1, '2026-01-01');
+		INSERT INTO members VALUES ('m1', 'A Leader', 'g1', 1), ('m2', 'A Member', 'g1', 0), ('m3', 'B Leader', 'g2', 1), ('m4', 'B Member', 'g2', 0);
+		INSERT INTO service_days VALUES
+			('d0', '2026-01-03', 'Saturday', 'Q1', 0, NULL),
+			('d1', '2026-01-17', 'Saturday', 'Q1', 0, NULL),
+			('d2', '2026-01-31', 'Saturday', 'Q1', 0, NULL),
+			('d3', '2026-02-14', 'Saturday', 'Q1', 0, NULL),
+			('d4', '2026-02-28', 'Saturday', 'Q1', 0, NULL),
+			('d5', '2026-03-14', 'Saturday', 'Q1', 0, NULL);
+		INSERT INTO service_slots VALUES
+			('s0', 'd0', 0, NULL, 'morning', '', NULL),
+			('s1', 'd1', 0, NULL, 'morning', '', NULL),
+			('s2', 'd2', 0, NULL, 'morning', '', NULL),
+			('s3', 'd3', 0, NULL, 'morning', '', NULL),
+			('s4', 'd4', 0, NULL, 'morning', '', NULL),
+			('s5', 'd5', 0, NULL, 'morning', '', NULL);
+	`)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	app := &App{db: db}
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+
+	ctx, err := app.newScheduleContext(tx, "Q1", 2026, 50, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Both plans have the same counts and no short gaps. Only the spacing inside
+	// the quarter differs: even (28,28) vs uneven (14,56) and (14,14).
+	even := map[string]string{"s0": "g1", "s1": "g2", "s2": "g1", "s3": "g2", "s4": "g1", "s5": "g2"}
+	uneven := map[string]string{"s0": "g1", "s1": "g1", "s2": "g2", "s3": "g2", "s4": "g2", "s5": "g1"}
+
+	ctx.fairness = 50
+	if evenCost, unevenCost := ctx.evaluate(even), ctx.evaluate(uneven); evenCost >= unevenCost {
+		t.Fatalf("distance-heavy slider should prefer even gaps: even=%f uneven=%f", evenCost, unevenCost)
+	}
+
+	ctx.fairness = 5
+	if evenCost, unevenCost := ctx.evaluate(even), ctx.evaluate(uneven); evenCost != unevenCost {
+		t.Fatalf("count-heavy slider should ignore gap evenness: even=%f uneven=%f", evenCost, unevenCost)
+	}
+}
+
 func TestFallbackSaxonyHolidays(t *testing.T) {
 	holidays := fallbackSaxonyHolidays()
 
